@@ -106,13 +106,16 @@ final class OwnerCare {
                 && !MaidActionManager.visitBlocked(maid) && !MaidCompanions.talking(maid) && !maid.isUsingItem();
         long last = book.getLong("quietLast");
         int progress = book.getInt("quietProgress");
-        if (!eligible || now < book.getLong("quietUntil")) {
+        if (now < book.getLong("quietUntil")) {
             if (progress != 0) book.putInt("quietProgress", 0);
             book.putLong("quietLast", now);
             return;
         }
-        int step = last > 0 && now > last && now - last <= 120 ? (int) (now - last) : 40;
-        progress = Math.min(6000, (last > 0 && now - last <= 120 ? progress : 0) + Math.min(40, step));
+        // Ordinary idle visits/gestures pause the counter; only a real separation, task or reload (>60s) resets it.
+        if (!eligible) return;
+        long gap = last > 0 && now >= last ? now - last : Long.MAX_VALUE;
+        if (gap > 1200) progress = 0;
+        progress = Math.min(6000, progress + 40);
         book.putLong("quietLast", now);
         if (progress >= 6000) {
             book.putInt("quietProgress", 0);

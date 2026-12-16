@@ -1,27 +1,25 @@
 # HANDOFF — 跨会话交接（每次覆盖写，只写最近一次）
 
-- 时间：2026-12-16
-- 会话：执行 Agent（T-M0-02 LlmSchema）
+- 时间：2026-12-17
+- 会话：执行 Agent（T-M0-01 r60 遗留行为实机补测）
 
 ## 本次完成
-1. 按 AGENTS.md → STATUS.md → `tasks/T-M0-02-llm-schema.md` 领取并完成 **T-M0-02 LlmSchema**。
-2. 新增 `src/main/java/com/miao/maidtools/llm/LlmSchema.java`（公开类；纯 Java，仅 java.util/regex，无 MC/NeoForge/TLM/MaidConfig 依赖）：严格单行竖线协议解析，`ENUM/TEXT/NUMBER/REF`，全角竖线、Markdown 围栏、说明行筛选、码点长度与控制字符/链接检查、`of()` 参数校验；任何不合规输入返回 `Optional.empty()`。
-3. 新增 `src/test/java/com/miao/maidtools/LlmSchemaCheck.java`（按任务说明放主测试包，便于 `check-offline.ps1 -Only LlmSchemaCheck` 运行）：113 条断言，覆盖任务行为 1–10、边界 1–5、额外围栏/全角/不可变 Map/参数校验/性能冒烟（2000 次解析 9ms）。
-4. 更新 `docs/STATUS.md`：T-M0-02 移入“待审查”（未自行标完成）。
-
-## 验证
-- `build.ps1`：javac 139 sources，成功（`build\maid_ai_tools-1.8.0.jar`，仅本地构建，**未部署**）。
-- `check-offline.ps1 -Only LlmSchemaCheck`：`LlmSchema: 113 assertions passed; ...; 2000 parses in 9ms`。
-- `check-offline.ps1`：23 组全部通过（原 22 组 + LlmSchema）。
-- 测试类路径与任务“允许修改的文件”列出的 `.../llm/LlmSchemaCheck.java` 不同：按任务“测试方法”的明确说明放在主测试包 `com.miao.maidtools`，未改动其他已有文件。
-- 未实机（纯逻辑，无行为变化）；未部署；游戏实例未占用。
+1. 在 DEV02 / MAIDTEST 完成 T-M0-01 三项实机补测，并在 `docs/REVIEW.md` 证据附录记录过程、日志行与截图文件名（截图在 `%LOCALAPPDATA%\Temp\opencode\T-M0-01-*.png`，测试会话1日志摘录 `T-M0-01-session1.log.txt`）。
+   - 回礼：通过。日志 `companion meal donor=cc79d3de-… recipient=4e57ee38-… food=minecraft:bread amount=1`；变化页出现“回礼 · 把口粮递给主人（记得主人送过海晶灯）”；玩家快捷栏得到面包。
+   - 主动心愿：通过。变化页出现“心愿 · 附魔金苹果 · 向主人提起（只表达愿望，不会自己拿取）”；首次已在旧记录 `askedAt=2030646`，等待期间新愿望再次触发并写入。
+   - 安静陪伴：首测未触发，判定为缺陷并修复。
+2. **缺陷修复（OwnerCare.java，仅此一个源码文件）**：`quietCompany` 原来在任何 `!eligible`（空闲女仆的日常自主动作/互动/使用物品都会短暂造成）时立刻清零 `quietProgress` 并刷新 `quietLast`，导致约5分钟连续计数几乎无法达成。修改为：普通短暂中断仅暂停计数不清零；仅当距上次合格超过 `1200 tick`（60秒，覆盖离线、任务、分离、重载）或处于 `quietUntil` 冷却时清零；合格时每40 tick 加40，达到6000触发一次“安静陪伴”（亲近+1、默契+1）并设置 `quietUntil=now+24000`。
+3. 重新构建并部署 r60.1：`build.ps1 -Deploy` 成功（139 sources），安装 SHA256 `1799BF7DD108CBA77D5F44A6AE28EFF8BCD25D83331047F5C92F5BD3702A55F4`；旧 r60 包备份为 `mods\maid_ai_tools-1.8.0.jar.20261217-030437.bak`（SHA256 `9C507A3351186FF77BD97395EBD3342A986AD31D0F50A60DD061DD477CF6FEC0`）。`check-offline.ps1` 23组全部通过。修复后重进 MAIDTEST 等待约5分钟，实测变化页出现“主人关系 · 主人 · 亲近+1、默契+1（安静陪伴）”。
+4. 更新 `docs/STATUS.md`（T-M0-01 移入“待审查”，部署版本 r60.1）、`docs/REVIEW.md`（证据附录）、本文件。
 
 ## 未完成 / 注意
-- T-M0-02 等待高级模型审查。执行 Agent 未修改 `docs/REVIEW.md`。
-- 其他任务状态未变：T-M0-01/03/04、T-M1-01 待开始；T-M0-05 等待 T-M0-02 与 T-M0-04 审查通过；T-M0-06 等待 T-M0-05。
+- T-M0-01 等待高级模型审查；未新增针对 `quietCompany` 的离线测试（任务文件限定只改 OwnerCare.java），请审查时决定是否要求补纯逻辑测试。
+- 未跨日等待验证“安静陪伴同一游戏日只结算一次”（由 `quietUntil` 逻辑保证，未见重复）。
+- 未逐帧截到主动心愿的头顶气泡瞬间；账本记录仅在 `LifeEvents.bubble` 成功后才写入，且截到账本卡片与 `askedAt`。
+- 其他任务状态未变：T-M0-02 待审查；T-M0-03/04、T-M1-01 待开始；T-M0-05 等待 T-M0-02 与 T-M0-04 审查通过；T-M0-06 等待 T-M0-05。
 
 ## 下一步（建议）
-- 高级模型审查本提交后，按 STATUS 建议顺序领取 **T-M0-04 LlmGateway 核心**（纯逻辑，可与 T-M0-03 并行）；T-M0-05 需等 T-M0-02、T-M0-04 均通过。
+- 高级模型审查 T-M0-01 与 T-M0-02 后，执行 Agent 按 `STATUS.md` 建议顺序继续 **T-M0-04 LlmGateway 核心**（纯逻辑，可与 T-M0-03 并行）。
 
-## 世界状态
-- 本次未进入游戏，无世界状态变化。
+## 世界状态（2026-12-17 测试后）
+- 玩家位置约 `-635.9, 70, -1668`；游戏内第71天；玩家快捷栏比测试前多 1 个面包（新春回礼）；新春背包面包 3→2，等待期间实际使用了附魔金苹果（旧“使用”心愿实现并进入珍藏）；未改原版好感，未用命令给女仆塞物品。游戏已退出。
