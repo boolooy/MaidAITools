@@ -1,0 +1,53 @@
+# llm-eval/ping — 与 MaidToolsCommand.llmPing 的提示逐字一致。
+# 运行方式、密钥与记录规则见 ../README.md；不要把密钥写进本文件。
+description: "Maid AI Tools llm-eval: ping 模板格式稳定性（LlmSchema ping v1）"
+
+prompts:
+  - "只输出一行：ok|一个两字中文词。不要输出其他内容。"
+
+providers:
+  # 默认示例：DeepSeek（OpenAI 兼容）。密钥通过环境变量提供，不要写入本文件。
+  # 若 promptfoo 版本不识别 apiKeyEnvar，请改用环境变量 OPENAI_API_KEY 与 OPENAI_BASE_URL。
+  - id: openai:chat:deepseek-chat
+    config:
+      apiBaseUrl: https://api.deepseek.com/v1
+      apiKeyEnvar: DEEPSEEK_API_KEY
+
+defaultTest:
+  assert:
+    # 模拟 LlmSchema.parse：去空白/```，取第一条含竖线的非空行，精确 2 字段，status=ok，word 1–8 码点（无控制字符/§/竖线/URL）。
+    - type: javascript
+      value: >-
+        const raw = String(output ?? '').replace(/```/g, '').trim(); const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean); const line = lines.find(s => s.includes('|') || s.includes('｜')) || ''; const parts = line.replace(/｜/g, '|').split('|').map(s => s.trim()); const word = parts.length === 2 ? parts[1] : ''; const cps = [...word].length; parts.length === 2 && parts[0] === 'ok' && cps >= 1 && cps <= 8 && !/[\u0000-\u001f\u00a7|]/.test(word) && !/https?:\/\//i.test(word)
+
+tests:
+  - description: "ping 1 — 严格单行协议"
+    vars:
+      attempt: "1"
+  - description: "ping 2 — 严格单行协议"
+    vars:
+      attempt: "2"
+  - description: "ping 3 — 严格单行协议"
+    vars:
+      attempt: "3"
+  - description: "ping 4 — 严格单行协议"
+    vars:
+      attempt: "4"
+  - description: "ping 5 — 严格单行协议"
+    vars:
+      attempt: "5"
+  - description: "ping 6 — 严格单行协议"
+    vars:
+      attempt: "6"
+  - description: "ping 7 — 严格单行协议"
+    vars:
+      attempt: "7"
+  - description: "ping 8 — 严格单行协议"
+    vars:
+      attempt: "8"
+  - description: "ping 9 — 严格单行协议"
+    vars:
+      attempt: "9"
+  - description: "ping 10 — 严格单行协议"
+    vars:
+      attempt: "10"

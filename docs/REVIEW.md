@@ -61,7 +61,9 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 
 | 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 模型 | 日期 |
 |---|---|---|---|---|---|---|
-|  |  |  |  |  |  |  |
+| `ping`（`llm-eval/ping/promptfooconfig.yaml`） | 10 | 未评测：环境未配置 `DEEPSEEK_API_KEY`/`OPENAI_API_KEY`，且不读取游戏内密钥 | 不适用（ping 无 FactGuard 校验） | 未评测 | 示例配置 `openai:chat:deepseek-chat` @ `api.deepseek.com/v1` | 2026-12-17 |
+
+- `ping` 配置已通过本地 `promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml`（promptfoo 0.127.0）：`Configuration is valid.`。运行方法见 `llm-eval/README.md`；有评测 Key 后运行并把实际结果替换上表“未评测”。
 
 ## 问题清单
 

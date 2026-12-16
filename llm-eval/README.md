@@ -1,0 +1,51 @@
+# llm-eval — 提示词模板的离线评测
+
+本目录用于在**真实模型**上检查提示词模板的输出稳定性。它不属于构建，也不由 `check-offline.ps1` 运行；是否运行由任务/审查决定。
+
+## 约定
+
+1. 每个模板一个子目录：`llm-eval/<kind>/promptfooconfig.yaml`（例如 `ping`、`promise.parse`、`promise.propose`、`promise.reflect`）。
+2. **`prompts` 中的提示正文必须与游戏内发送给模型的文本逐字一致**（见 `src/main/java/com/miao/maidtools` 中对应模板；`ping` 见 `MaidToolsCommand.llmPing`）。修改游戏提示时必须同步修改本目录，并在 `docs/REVIEW.md` 的模型评测表新增一行（或注明沿用上次结果）。
+3. 断言必须模拟对应的 `LlmSchema`/`FactGuard` 规则：优先 `type: javascript` 单行/折叠块脚本；简单场合可用 `regex`。至少覆盖：字段数、枚举、长度（按码点）、控制字符/链接拒绝。
+4. 每个模板至少 **10 条**用例（同一提示多次尝试可用于测稳定性；后续模板用不同事实/玩家原话）。需要程序化校验的模板，在 README 或配置注释中说明对应的 Java 解析器版本。
+5. **不得把任何 API Key、Token 或带密钥的 URL 写入文件或提交到 Git**。只从环境变量读取。
+
+## 运行
+
+需要 Node.js/npx 与 promptfoo（当前机器可全局使用 `promptfoo` 0.127.0；也可用 `npx promptfoo@latest`）。以 `ping` 为例，在仓库根目录（`源码/`）执行：
+
+```powershell
+$env:OPENAI_API_KEY = "<你的评测用 Key>"       # 仅当前终端会话，不要写进文件
+$env:OPENAI_BASE_URL = "https://api.deepseek.com/v1"
+promptfoo eval -c llm-eval/ping/promptfooconfig.yaml --no-cache
+# 或者使用配置里默认的 DeepSeek 站点（见 providers 注释）
+```
+
+- `promptfooconfig.yaml` 默认示例 provider 为 `openai:chat:deepseek-chat` + `apiBaseUrl: https://api.deepseek.com/v1`，密钥通过环境变量（`DEEPSEEK_API_KEY` 或 `OPENAI_API_KEY`，视 promptfoo 版本要求）注入；如使用别家模型，复制配置改 `providers`。
+- 没有网络/没有评测 Key 时不要伪造结果：在 `docs/REVIEW.md` 的模型评测表对应行填“未评测：原因”。
+- 只做配置校验（不联网、不花钱）：
+
+```powershell
+promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml
+```
+
+## 结果记录
+
+把结果写入 `docs/REVIEW.md` → 对应里程碑“模型评测”表：
+
+| 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 模型 | 日期 |
+|---|---|---|---|---|---|---|
+
+达标线（见 `docs/ROADMAP.md`、`docs/ARCHITECTURE.md` §11）：
+
+- 格式合规 ≥ 97%
+- FactGuard 违规 = 0（需要 FactGuard 校验的模板）
+- 拒答 ≤ 5%
+
+## 各模板对应关系
+
+| 目录 | 游戏内模板/入口 | 解析规则 |
+|---|---|---|
+| `ping/` | `MaidToolsCommand.llmPing`（`/maidtools llm ping`） | `LlmSchema.of("ping", enumOf("status","ok"), text("word",8))`；单行 `ok|词`，词 1–8 码点，无控制字符/`§`/`|`/链接 |
+
+后续模板（约定解析、提议、回应等）在各自任务实现时新建目录；提示文本、断言与版本号必须同步更新。
