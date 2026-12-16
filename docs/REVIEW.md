@@ -37,6 +37,15 @@
 - 流程偏差（须记录）：执行 Agent 在 T-M0-04 时段未重新 `begin` 锁（T-M0-01 finish 后锁已空闲），因此没有该任务的协作 finish 回执；代码、测试与 git 提交完整。今后每任务必须重新拿锁；本审查补记于 revision 69。
 - 结论：接受，移入已完成；T-M0-05 的依赖 T-M0-02、T-M0-04 至此均已审查通过。
 
+### T-M0-05 TLM 传输与接线 — 通过（2026-12-17）
+
+- 审查依据：提交 `bbc1d0d`；`git show --stat` 仅改动任务允许的 7 个源码文件 + STATUS/HANDOFF；新增 `LlmWiring`、`TlmTransport`。`git diff 7ee7ac2..HEAD` 证实 `LifeDirector`、`MaidCompanions`、`HouseholdBudget` 未被改动（ADR-0003）。
+- 依赖边界：`llm` 包中仅 `TlmTransport`、`LlmWiring` import MC/TLM/NeoForge，其余网关/解析/事实类保持纯 Java（grep 证实）。
+- 契约核对：`MaidConfig [llm]` 键名/默认值/范围与任务一致（实机生成的配置段确认 `callsPerHour=30`、`interactiveCallsPerHour=20`、`timeoutSeconds=12`）；`TlmTransport` 检查顺序与错误原因符合任务；回调经 `server.execute` 回主线程且设置 `needAddTools=false`；`MaidAiToolsMod` start/tick/stop 接线完整；`---AI统计` 追加网关报告；`/maidtools llm ping` 为所有玩家可用（无 OP 要求），无站点/关闭时输出“未发送”，成功/兜底/离线忽略逻辑符合要求；帮助已更新。
+- 实机证据核对：`T-M0-05-session1.log.txt` 含 `[CHAT] [新春酒狐] 模型连通：完成` 与 `网关：ping 发送1 成功1 …`；`T-M0-05-session2-lifeai-false.log.txt` 含 `[CHAT] 未发送：已关闭、预算用尽、正在等待上一次结果或无可用站点。`；配置文件已恢复 `lifeAI=true`（`[llm]` 段保留默认）。截图 `T-M0-05-ping.png`、`T-M0-05-aistats.png`、`T-M0-05-ping-disabled.png`。
+- 备注（非阻塞）：token 上限在传输层异步失败，ping 时表现为“模型未返回有效结果”而非“未发送”；P0 超时/错误路径暂只有离线覆盖，实机未触发；帮助说明放在“管理”分类并注明无需 OP。可接受。
+- 结论：接受，移入已完成；T-M0-06 依赖解除。
+
 ### 证据附录
 
 T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程未切世界；截图位于 `%LOCALAPPDATA%\Temp\opencode\`）：
