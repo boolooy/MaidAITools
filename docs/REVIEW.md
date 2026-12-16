@@ -21,7 +21,21 @@
 
 ## M0 审查
 
-（待 M0 任务全部进入“待审查”后填写）
+### T-M0-02 LlmSchema — 通过（2026-12-17）
+
+- 审查依据：提交 `c095084`；`git show --stat` 仅含 `llm/LlmSchema.java`、主测试包 `LlmSchemaCheck.java` 与 STATUS/HANDOFF；`javap` 确认 `of/id/formatHint/parse` 与契约一致（嵌套 `Kind`/`Field` 亦为 public，源码核对）。
+- 依赖：无 MC/NeoForge/TLM/MaidConfig import（grep 证实）。
+- 测试：`LlmSchemaCheck` 113 断言（≥25 要求）；`check-offline.ps1` 全部通过；先前单独运行 2000 次解析 9–10ms。
+- 偏差（可接受）：测试文件按任务“测试方法”的明确说明放在主测试包而非“允许修改文件”列的 `llm/` 子包，已由任务自身说明覆盖。
+- 结论：接受，移入已完成。
+
+### T-M0-04 LlmGateway 核心 — 通过（2026-12-17）
+
+- 审查依据：提交 `1eb86c6`；文件均在任务允许列表内（5 个新类 + 主测试包 `LlmGatewayCheck.java` + STATUS/HANDOFF）；`javap` 确认 `LlmGateway` 全部公共静态方法签名与 ARCHITECTURE §4.1 一致，`LlmCall`/`LlmPriority`/`LlmTransport` 一致；`LlmLedger` 为包内类。
+- 依赖：`llm` 包除日志外仅 JDK；grep 无禁止 import。
+- 行为核对（抽查源码 + 354 断言）：拒绝条件（禁用/无传输/去重/预算）返回 false 且不回调；预算分 P1–P3 与 P0 两桶、按主人隔离、72000 tick 滑动窗口；缓存先于预算与去重、TTL 12000 tick、上限 256、不调用传输、不计预算；发送回调只入 `ConcurrentLinkedQueue`，`tick` 先处理到达再处理超时（到达优先），每个请求恰好一次结果或兜底；回调/兜底/解析异常隔离；`reset` 清空运行时状态并丢弃迟到回调；报告字段齐全。测试含跨线程断言、竞态断言与 256 淘汰验证。
+- 流程偏差（须记录）：执行 Agent 在 T-M0-04 时段未重新 `begin` 锁（T-M0-01 finish 后锁已空闲），因此没有该任务的协作 finish 回执；代码、测试与 git 提交完整。今后每任务必须重新拿锁；本审查补记于 revision 69。
+- 结论：接受，移入已完成；T-M0-05 的依赖 T-M0-02、T-M0-04 至此均已审查通过。
 
 ### 证据附录
 
