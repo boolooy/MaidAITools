@@ -1,0 +1,41 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+logoFile = "logo.png"
+
+[[mods]]
+modId = "maid_ai_tools"
+version = "1.8.0"
+displayName = "Maid AI Tools"
+description = '''Touhou Little Maid 附属模组：给 AI 女仆扩展一套完整的工具与自动化能力。
+包含挖掘/采集/合成/炼药/烧炼/耕地/收作物/存箱子/护甲/停止任务等 20+ 个 AI 工具，
+以及寻路修正、搭桥垫脚、矿脉评估、水下作业限制、农场自动收割、对话历史修复等增强。
+适用于 NeoForge 1.21.1 + Touhou Little Maid。'''
+authors = "b00l00y"
+
+[[mixins]]
+config = "maid_ai_tools.client.mixins.json"
+
+[[mixins]]
+config = "maid_ai_tools.speech.mixins.json"
+
+[[dependencies.maid_ai_tools]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.maid_ai_tools]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.maid_ai_tools]]
+modId = "touhou_little_maid"
+type = "required"
+versionRange = "*"
+ordering = "AFTER"
+side = "BOTH"

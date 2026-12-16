@@ -1,0 +1,7 @@
+﻿# 构建产物与依赖拷贝（由 build.ps1 生成）
+build/
+*.jar
+*.bak
+*.tmp
+# 本地评测输出
+llm-eval/out/
