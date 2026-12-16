@@ -1,25 +1,28 @@
 # HANDOFF — 跨会话交接（每次覆盖写，只写最近一次）
 
 - 时间：2026-12-17
-- 会话：执行 Agent（T-M0-01 r60 遗留行为实机补测）
+- 会话：执行 Agent（T-M0-04 LlmGateway 核心）
 
 ## 本次完成
-1. 在 DEV02 / MAIDTEST 完成 T-M0-01 三项实机补测，并在 `docs/REVIEW.md` 证据附录记录过程、日志行与截图文件名（截图在 `%LOCALAPPDATA%\Temp\opencode\T-M0-01-*.png`，测试会话1日志摘录 `T-M0-01-session1.log.txt`）。
-   - 回礼：通过。日志 `companion meal donor=cc79d3de-… recipient=4e57ee38-… food=minecraft:bread amount=1`；变化页出现“回礼 · 把口粮递给主人（记得主人送过海晶灯）”；玩家快捷栏得到面包。
-   - 主动心愿：通过。变化页出现“心愿 · 附魔金苹果 · 向主人提起（只表达愿望，不会自己拿取）”；首次已在旧记录 `askedAt=2030646`，等待期间新愿望再次触发并写入。
-   - 安静陪伴：首测未触发，判定为缺陷并修复。
-2. **缺陷修复（OwnerCare.java，仅此一个源码文件）**：`quietCompany` 原来在任何 `!eligible`（空闲女仆的日常自主动作/互动/使用物品都会短暂造成）时立刻清零 `quietProgress` 并刷新 `quietLast`，导致约5分钟连续计数几乎无法达成。修改为：普通短暂中断仅暂停计数不清零；仅当距上次合格超过 `1200 tick`（60秒，覆盖离线、任务、分离、重载）或处于 `quietUntil` 冷却时清零；合格时每40 tick 加40，达到6000触发一次“安静陪伴”（亲近+1、默契+1）并设置 `quietUntil=now+24000`。
-3. 重新构建并部署 r60.1：`build.ps1 -Deploy` 成功（139 sources），安装 SHA256 `1799BF7DD108CBA77D5F44A6AE28EFF8BCD25D83331047F5C92F5BD3702A55F4`；旧 r60 包备份为 `mods\maid_ai_tools-1.8.0.jar.20261217-030437.bak`（SHA256 `9C507A3351186FF77BD97395EBD3342A986AD31D0F50A60DD061DD477CF6FEC0`）。`check-offline.ps1` 23组全部通过。修复后重进 MAIDTEST 等待约5分钟，实测变化页出现“主人关系 · 主人 · 亲近+1、默契+1（安静陪伴）”。
-4. 更新 `docs/STATUS.md`（T-M0-01 移入“待审查”，部署版本 r60.1）、`docs/REVIEW.md`（证据附录）、本文件。
+1. 按 `AGENTS.md` → `STATUS.md`（T-M0-04 无前置依赖，可领取；建议顺序在 T-M0-02 之后）实现 `com.miao.maidtools.llm` 网关核心，严格按 `docs/ARCHITECTURE.md §4.1/§4.2`：
+   - 新增 `LlmPriority.java`、`LlmCall.java`、`LlmTransport.java`、`LlmGateway.java`、`LlmLedger.java`。
+   - 新增主测试包 `LlmGatewayCheck.java`（**354 条断言**）：成功投递、跨线程入队直到 tick、恰好一次回调与迟到丢弃、槽位释放、格式失败不缓存、解析器抛异常/返回 null、传输错误、同步抛异常、超时与默认 240 tick、到达与超时同 tick 竞态（到达优先）、按 maid+kind 去重、P1–P3 共享与 P0 独立预算、跨主人隔离、滚动 72000 tick 窗口恢复、零上限拒绝、缓存命中不计预算且不调用传输、TTL 12000 tick、格式失败不缓存、256 条淘汰、回调/兜底异常隔离、reset 清空运行时状态但保留 transport/开关/上限、禁用/无传输/非法参数、guard 统计与多 kind 报告。
+2. 纯 Java：只依赖 JDK 与 log4j；未 import Minecraft/NeoForge/TLM/MaidConfig，未修改任何已有文件（除本任务状态文档）。
+3. 更新 `docs/STATUS.md`（T-M0-04 移入“待审查”）；本文件。
+
+## 验证
+- `build.ps1`：javac 144 sources 成功（139 + 5 个新类；仅本地构建，**未部署**）。
+- `check-offline.ps1 -Only LlmGatewayCheck`：`LlmGateway: 354 assertions passed; ...`。
+- `check-offline.ps1`：24 组全部通过（23 + LlmGateway）。
+- 无运行行为变化；未实机；未占用游戏实例。
 
 ## 未完成 / 注意
-- T-M0-01 等待高级模型审查；未新增针对 `quietCompany` 的离线测试（任务文件限定只改 OwnerCare.java），请审查时决定是否要求补纯逻辑测试。
-- 未跨日等待验证“安静陪伴同一游戏日只结算一次”（由 `quietUntil` 逻辑保证，未见重复）。
-- 未逐帧截到主动心愿的头顶气泡瞬间；账本记录仅在 `LifeEvents.bubble` 成功后才写入，且截到账本卡片与 `askedAt`。
-- 其他任务状态未变：T-M0-02 待审查；T-M0-03/04、T-M1-01 待开始；T-M0-05 等待 T-M0-02 与 T-M0-04 审查通过；T-M0-06 等待 T-M0-05。
+- T-M0-04 等待高级模型审查。`STATUS.md` 中 T-M0-05 的前置是 T-M0-02、T-M0-04 **审查通过**，目前两者均待审查，因此 T-M0-05 暂被依赖阻塞。
+- 与 `ARCHITECTURE.md §4.1` 的实现细节：`report(owner)` 多 kind 时用 `；` 连接；缓存键按契约只取 `kind + prompt`（跨女仆共享），`ok` 计数包含缓存成功投递；超时清零只处理已发送在途请求，缓存投递在下一 tick 解析失败会移除该缓存条。guard 失败无 owner 参数，因此按 kind 显示在所有主人的报告里（测试已覆盖不泄露其他主人发送数）。
+- 其他任务状态：T-M0-01、T-M0-02、T-M0-04 待审查；T-M0-03、T-M1-01 待开始；T-M0-05 等待依赖；T-M0-06 等待 T-M0-05。
 
 ## 下一步（建议）
-- 高级模型审查 T-M0-01 与 T-M0-02 后，执行 Agent 按 `STATUS.md` 建议顺序继续 **T-M0-04 LlmGateway 核心**（纯逻辑，可与 T-M0-03 并行）。
+- 高级模型审查 T-M0-02 与 T-M0-04（T-M0-05 的前置）；执行 Agent 可先并行领取 **T-M0-03 FactSheet/FactGuard**（无依赖）。
 
-## 世界状态（2026-12-17 测试后）
-- 玩家位置约 `-635.9, 70, -1668`；游戏内第71天；玩家快捷栏比测试前多 1 个面包（新春回礼）；新春背包面包 3→2，等待期间实际使用了附魔金苹果（旧“使用”心愿实现并进入珍藏）；未改原版好感，未用命令给女仆塞物品。游戏已退出。
+## 世界状态
+- 本次未进入游戏；沿用 T-M0-01 结束时的世界状态（玩家约 -635.9,70,-1668，第71天，新春回礼面包×1，游戏已退出，已部署 r60.1 SHA256 `1799BF7D…`）。
