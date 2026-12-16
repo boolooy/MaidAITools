@@ -157,6 +157,7 @@ final class MaidHelp {
             new Section("管理",
                     "下列命令需要权限等级2；帮助本身对所有人开放。",
                     "/maidtools status：查看所有已加载女仆的长任务。",
+                    "/maidtools llm ping 女仆名：所有玩家可用；经统一 LLM 网关向该女仆的模型发送一次连通测试，结果显示在聊天栏，统计见 ---AI统计。",
                     "/maidtools dumphistory：检查已加载女仆的聊天记忆，不清除。",
                     "/maidtools clearhistory：清空所有已加载女仆的AI聊天记忆。",
                     "服务端配置可调整任务时限、半径、潜水、区块加载、开工血量、农务辅助、位移日志、远程聊天语言及召唤确认。"));

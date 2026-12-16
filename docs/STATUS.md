@@ -4,20 +4,19 @@
 
 - 更新：2026-12-17（执行 Agent 完成 T-M0-01 实机补测与缺陷修复；等待高级模型审查）
 - 当前里程碑：**M0 基础与最小网关**
-- 已部署版本：r60.1（r60 + `OwnerCare.quietCompany` 修复），SHA256 `1799BF7DD108CBA77D5F44A6AE28EFF8BCD25D83331047F5C92F5BD3702A55F4`
+- 已部署版本：r60.1 + T-M0-05（`OwnerCare.quietCompany` 修复 + LLM 网关接线），SHA256 `EB3D50FB5D42529451C5C97CC37ACE4E2D2A0250F7AC26869D55035B004DB96D`
 - Git 基线：`9149b0d`（r60 源码）
 
 ## 待开始（可领取）
 
 | 任务 | 依赖 | 备注 |
 |---|---|---|
-| T-M0-05 TLM 传输与接线 | T-M0-02、T-M0-04（均已审查通过） | 含实机 `llm ping` 与部署 |
 | T-M1-01 约定数据模型 | — | 纯逻辑，可与 M0 并行 |
 
 ## 等待依赖
 
 | 任务 | 等待 |
-|---|---|
+|---|---|---|
 | T-M0-06 评测骨架 | T-M0-05 审查通过 |
 
 ## 进行中
@@ -30,6 +29,7 @@
 |---|---|
 | T-M0-01 r60 实机补测 | 实机完成回礼递交、主动心愿、安静陪伴三项；发现并修复 `OwnerCare.quietCompany` 被普通空闲动作频繁清零的缺陷（r60.1，已部署 SHA256 `1799BF7D…`，23 组离线测试通过）；证据见 `REVIEW.md` 证据附录与 HANDOFF |
 | T-M0-03 FactSheet/FactGuard | 新增 `llm/FactSheet`、`llm/FactGuard` 与 `FactGuardCheck`（70 条断言：编号/清理/80码点截断/自动数字/12条上限；引用/白名单名词含子串边界/阿拉伯数字/null安全/性能）；构建与 25 组离线测试通过；纯逻辑未部署 |
+| T-M0-05 TLM 传输与接线 | 新增 `llm/TlmTransport`、`llm/LlmWiring`；`MaidConfig [llm]` 三项；tick/start/stop 接线；`---AI统计` 追加网关行；`/maidtools llm ping`；帮助说明。构建 148 源、25 组离线测试通过；已部署 SHA256 `EB3D50FB…`，实机 ping 成功、`---AI统计` 显示 `ping 发送1 成功1`、`lifeAI=false` 返回“未发送”并已恢复配置；证据见 HANDOFF |
 
 ## 已完成
 

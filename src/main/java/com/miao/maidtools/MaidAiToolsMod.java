@@ -2,6 +2,8 @@ package com.miao.maidtools;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager;
+import com.miao.maidtools.llm.LlmGateway;
+import com.miao.maidtools.llm.LlmWiring;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -72,6 +74,7 @@ public class MaidAiToolsMod {
 
     private static void onServerStarted(net.neoforged.neoforge.event.server.ServerStartedEvent event) {
         PlacedBlockTracker.init(event.getServer());
+        LlmWiring.init(event.getServer());
         MaidRegistry.onServerStarted(event.getServer());
         JobStateGuardStore.init(event.getServer());
         SoloMineOrders.open(event.getServer());
@@ -82,6 +85,7 @@ public class MaidAiToolsMod {
         String reason = "服务器关闭了，先停下。";
         // One failing manager must not leave the others' jobs or state behind for the next world.
         onStop("mining", () -> MiningManager.shutdown(server, reason));
+        onStop("llm", LlmGateway::reset);
         onStop("travel",MountedTravel::reset);
         onStop("combat", () -> CombatManager.cancelAll(reason));
         onStop("collect", () -> CollectManager.cancelAll(server, reason));
@@ -116,6 +120,7 @@ public class MaidAiToolsMod {
 
     private static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        LlmWiring.tick(server);
         if (server.getTickCount()%60==0) SoloMineOrders.wakeWorksites(server);
         if(server.getTickCount()%20==0)FarmPlots.refresh();
         FarmPlots.tick(server);

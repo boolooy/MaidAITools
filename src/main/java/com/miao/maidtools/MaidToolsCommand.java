@@ -2,8 +2,13 @@ package com.miao.maidtools;
 
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.entity.MaidAIChatData;
 import com.github.tartaricacid.touhoulittlemaid.ai.service.llm.LLMMessage;
+import com.github.tartaricacid.touhoulittlemaid.config.subconfig.AIConfig;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.util.CappedQueue;
+import com.miao.maidtools.llm.LlmCall;
+import com.miao.maidtools.llm.LlmGateway;
+import com.miao.maidtools.llm.LlmPriority;
+import com.miao.maidtools.llm.LlmSchema;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import java.util.ArrayList;
@@ -24,6 +29,9 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  * "tool_calls" entry) makes DeepSeek reject every request with HTTP 400.
  */
 public final class MaidToolsCommand {
+    private static final LlmSchema PING_SCHEMA = LlmSchema.of("ping",
+            LlmSchema.Field.enumOf("status", "ok"),
+            LlmSchema.Field.text("word", 8));
 
     private MaidToolsCommand() {
     }
@@ -57,9 +65,58 @@ public final class MaidToolsCommand {
                 .then(Commands.literal("dumphistory")
                         .requires(source -> source.hasPermission(2))
                         .executes(context -> dump(context.getSource())))
+                .then(Commands.literal("llm")
+                        .then(Commands.literal("ping")
+                                .then(Commands.argument("name", StringArgumentType.greedyString())
+                                        .executes(context -> llmPing(context.getSource(), StringArgumentType.getString(context, "name"))))))
                 .then(Commands.literal("status")
                         .requires(source -> source.hasPermission(2))
                         .executes(context -> status(context.getSource()))));
+    }
+
+    /** Player-facing gateway smoke test: one P0 request through the maid's own TLM LLM site. */
+    private static int llmPing(CommandSourceStack source, String name) {
+        ServerPlayer player;
+        try { player = source.getPlayerOrException(); }
+        catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            source.sendFailure(Component.literal("只有玩家可以使用 llm ping。"));
+            return 0;
+        }
+        List<EntityMaid> owned = new ArrayList<>();
+        for (ServerLevel level : player.server.getAllLevels())
+            for (EntityMaid maid : level.getEntities(EntityTypeTest.forClass(EntityMaid.class), m -> m.isOwnedBy(player) && m.isAlive() && !m.isRemoved()))
+                owned.add(maid);
+        String query = name == null ? "" : name.strip();
+        EntityMaid chosen = query.isEmpty() ? null : VoiceOrders.unique(owned, query);
+        if (chosen == null) {
+            source.sendFailure(Component.literal(query.isEmpty()
+                    ? "请指定一位已加载的女仆，例如 /maidtools llm ping 新春酒狐。"
+                    : "没有找到唯一已加载的女仆：" + query));
+            return 0;
+        }
+        var manager = chosen.getAiChatManager();
+        var site = manager == null ? null : manager.getLLMSite();
+        if (!AIConfig.LLM_ENABLED.get() || site == null || !site.enabled()) {
+            replyPlayer(player, "未发送：已关闭、预算用尽、正在等待上一次结果或无可用站点。");
+            return 0;
+        }
+        String maidName = chosen.getName().getString();
+        int timeoutTicks = Math.max(1, MaidConfig.LLM_TIMEOUT_SECONDS.get() * 20);
+        var call = new LlmCall(chosen.getUUID(), player.getUUID(), "ping", LlmPriority.P0_INTERACTIVE,
+                "只输出一行：ok|一个两字中文词。不要输出其他内容。", timeoutTicks);
+        boolean sent = LlmGateway.submit(call, PING_SCHEMA::parse,
+                parsed -> replyPlayer(player, "[" + maidName + "] 模型连通：" + parsed.getOrDefault("word", "")),
+                () -> replyPlayer(player, "[" + maidName + "] 模型未返回有效结果（见 ---AI统计）"));
+        if (!sent) {
+            replyPlayer(player, "未发送：已关闭、预算用尽、正在等待上一次结果或无可用站点。");
+            return 0;
+        }
+        return 1;
+    }
+
+    private static void replyPlayer(ServerPlayer player, String text) {
+        if (player.server.getPlayerList().getPlayer(player.getUUID()) == player)
+            player.sendSystemMessage(Component.literal(text));
     }
 
     /** Opens the read-only growth handbook. Also reachable in chat as ---手账 [女仆名]. */

@@ -42,6 +42,7 @@ public final class MaidConfig {
     public static final ModConfigSpec.BooleanValue REMOTE_CHAT_ENABLED;
     public static final ModConfigSpec.BooleanValue SUMMON_WITHOUT_CONFIRM;
     public static final ModConfigSpec.DoubleValue MIN_HEALTH_TO_WORK;
+    public static final ModConfigSpec.IntValue LLM_CALLS_PER_HOUR, LLM_INTERACTIVE_PER_HOUR, LLM_TIMEOUT_SECONDS;
 
     public static final ModConfigSpec SPEC;
 
@@ -130,6 +131,18 @@ public final class MaidConfig {
                 .comment("召唤女仆（---过来）时若她在执行任务，是否跳过确认直接打断并传送。",
                         "默认 false：先提示当前任务进度，需要回复 ---确认 才会打断。")
                 .define("summonWithoutConfirm", false);
+        BUILDER.pop();
+
+        BUILDER.push("llm");
+        LLM_CALLS_PER_HOUR = BUILDER
+                .comment("每个主人每小时（真实时间）经 LLM 网关发送的 P1-P3 请求上限。")
+                .defineInRange("callsPerHour", 30, 0, 600);
+        LLM_INTERACTIVE_PER_HOUR = BUILDER
+                .comment("每个主人每小时经 LLM 网关发送的 P0 即时交互请求上限（单独预算）。")
+                .defineInRange("interactiveCallsPerHour", 20, 0, 200);
+        LLM_TIMEOUT_SECONDS = BUILDER
+                .comment("P0 即时交互请求的等待超时（秒）；超时后走本地兜底。")
+                .defineInRange("timeoutSeconds", 12, 3, 60);
         BUILDER.pop();
 
         SPEC = BUILDER.build();
