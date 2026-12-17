@@ -45,6 +45,7 @@ final class OwnerGifts {
                 GrowthChanges.record(b,now,"心愿","回礼","想为主人做点什么","收到主人赠礼："+name,"note");
             }
             if(!LifeJournal.silent(m))LifeEvents.bubble(m,wanted?"就是我想要的，谢谢主人！":"收到啦，谢谢主人！");
+            com.miao.maidtools.promise.PromiseLoop.gifted(p, m, id);
             return m.getName().getString()+" 已收到 "+name+" ×1。";
         }
         return "女仆背包无法接收，礼物仍在你手上。";

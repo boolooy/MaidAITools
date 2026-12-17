@@ -69,6 +69,11 @@ public final class MaidToolsCommand {
                         .then(Commands.literal("ping")
                                 .then(Commands.argument("name", StringArgumentType.greedyString())
                                         .executes(context -> llmPing(context.getSource(), StringArgumentType.getString(context, "name"))))))
+                .then(Commands.literal("promise")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.literal("lapse")
+                                .then(Commands.argument("name", StringArgumentType.greedyString())
+                                        .executes(context -> promiseLapse(context.getSource(), StringArgumentType.getString(context, "name"))))))
                 .then(Commands.literal("status")
                         .requires(source -> source.hasPermission(2))
                         .executes(context -> status(context.getSource()))));
@@ -112,6 +117,30 @@ public final class MaidToolsCommand {
             return 0;
         }
         return 1;
+    }
+
+    /** Debug (OP 2): lapse every ACTIVE promise of one loaded maid right now, for testing lapse mention and renewal. */
+    private static int promiseLapse(CommandSourceStack source, String name) {
+        String query = name == null ? "" : name.strip();
+        if (query.isEmpty()) {
+            source.sendFailure(Component.literal("请指定一位已加载的女仆，例如 /maidtools promise lapse 新春酒狐。"));
+            return 0;
+        }
+        ServerPlayer player = source.getPlayer();
+        List<EntityMaid> candidates = new ArrayList<>();
+        for (ServerLevel level : source.getServer().getAllLevels())
+            for (EntityMaid maid : level.getEntities(EntityTypeTest.forClass(EntityMaid.class),
+                    m -> m.isAlive() && !m.isRemoved() && (player == null || m.isOwnedBy(player))))
+                candidates.add(maid);
+        EntityMaid chosen = VoiceOrders.unique(candidates, query);
+        if (chosen == null) {
+            source.sendFailure(Component.literal("没有找到唯一已加载的女仆：" + query));
+            return 0;
+        }
+        int count = com.miao.maidtools.promise.PromiseLoop.lapseNow(chosen);
+        String result = "已将 " + chosen.getName().getString() + " 的 " + count + " 条进行中约定处理为落空（不扣关系）。";
+        source.sendSuccess(() -> Component.literal(result), false);
+        return count;
     }
 
     private static void replyPlayer(ServerPlayer player, String text) {

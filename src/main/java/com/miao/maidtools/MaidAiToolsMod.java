@@ -87,6 +87,7 @@ public class MaidAiToolsMod {
         onStop("mining", () -> MiningManager.shutdown(server, reason));
         onStop("llm", LlmGateway::reset);
         onStop("promise", com.miao.maidtools.promise.PromiseIntake::reset);
+        onStop("promise loop", com.miao.maidtools.promise.PromiseLoop::reset);
         onStop("travel",MountedTravel::reset);
         onStop("combat", () -> CombatManager.cancelAll(reason));
         onStop("collect", () -> CollectManager.cancelAll(server, reason));
@@ -119,9 +120,15 @@ public class MaidAiToolsMod {
         }
     }
 
+    private static long promiseWarnTick = Long.MIN_VALUE / 2;
+
     private static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
         LlmWiring.tick(server);
+        try { com.miao.maidtools.promise.PromiseLoop.tick(server); }
+        catch (RuntimeException ex) {
+            if (server.getTickCount() - promiseWarnTick >= 200) { promiseWarnTick = server.getTickCount(); LOGGER.warn("promise loop tick failed: {}", ex.toString()); }
+        }
         if (server.getTickCount()%60==0) SoloMineOrders.wakeWorksites(server);
         if(server.getTickCount()%20==0)FarmPlots.refresh();
         FarmPlots.tick(server);

@@ -4,6 +4,8 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.miao.maidtools.PromiseBridge;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
@@ -78,7 +80,10 @@ public final class PromiseCommands {
 
     private static String label(ServerPlayer p, EntityMaid m, Promise promise) {
         return switch (promise.category()) {
-            case GO_PLACE -> PromiseBridge.siteLabel(m, p, promise.condition().value());
+            case GO_PLACE -> {
+                String site = PromiseBridge.siteLabel(m, p, promise.condition().value());
+                yield site.isEmpty() ? "那个地方" : site;
+            }
             case GIVE_ITEM -> {
                 String item = PromiseBridge.itemName(promise.condition().value());
                 yield item.isEmpty() ? promise.condition().value() : item;
@@ -113,7 +118,7 @@ public final class PromiseCommands {
             targets = List.of(m);
         }
         List<Pending> found = pending(targets);
-        if (found.isEmpty()) return "没有待确认的约定。";
+        if (found.isEmpty()) return renew(p, targets);
         if (found.size() > 1) return "有多条待确认的约定，请用 ---约定+ 女仆名 指定。";
         Pending pending = found.getFirst();
         long now = pending.maid().level().getGameTime();
@@ -124,6 +129,36 @@ public final class PromiseCommands {
         LOG.info("promise confirmed maid={} thread={} category={}", pending.maid().getUUID(), pending.promise().threadId(), pending.promise().category().name());
         String described = PromiseText.describe(pending.promise().category(), pending.promise().condition(), label(p, pending.maid(), pending.promise()));
         return "约定成立：" + PromiseText.withDays(described, daysOf(pending.promise())) + "。";
+    }
+
+    /** ---约定+ with no pending proposal: renew a lapsed promise she just mentioned (same by/category/condition, 3 days). */
+    private static String renew(ServerPlayer p, List<EntityMaid> targets) {
+        record Due(EntityMaid maid, CompoundTag book, int oldThread, Promise old) {}
+        List<Due> due = new ArrayList<>();
+        for (EntityMaid m : targets) {
+            CompoundTag book = PromiseBridge.book(m, false);
+            if (book == null) continue;
+            long now = m.level().getGameTime();
+            OptionalInt old = PromiseMemo.renewable(book, now);
+            if (old.isEmpty()) continue;
+            Promise prev = null;
+            for (Promise h : PromiseBook.history(book)) if (h.threadId() == old.getAsInt()) prev = h;
+            if (prev != null) due.add(new Due(m, book, old.getAsInt(), prev));
+        }
+        if (due.isEmpty()) return "没有待确认的约定。";
+        if (due.size() > 1) return "有多条可以续约的约定，请用 ---约定+ 女仆名 指定。";
+        Due d = due.getFirst();
+        EntityMaid m = d.maid();
+        long now = m.level().getGameTime();
+        boolean trueNow = PromisePredicates.holds(d.old().condition(), PromiseSense.snapshot(m, p));
+        Optional<Promise> renewed = PromiseBook.propose(d.book(), d.old().by(), d.old().category(), d.old().condition(), 3, now, trueNow);
+        if (renewed.isEmpty()) return "我们已经有好多约定了，先完成几个吧。";
+        Promise fresh = renewed.get();
+        if (!PromiseBook.confirm(d.book(), fresh.threadId(), now)) return "没有待确认的约定。";
+        PromiseMemo.clearRenew(d.book());
+        LOG.info("promise renewed maid={} thread={} previous={} category={}", m.getUUID(), fresh.threadId(), d.oldThread(), fresh.category().name());
+        String described = PromiseText.describe(fresh.category(), fresh.condition(), label(p, m, fresh));
+        return "续约成立：" + PromiseText.withDays(described, 3) + "。";
     }
 
     private static String decline(ServerPlayer p, String name) {

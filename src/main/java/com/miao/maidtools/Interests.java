@@ -66,6 +66,7 @@ final class Interests {
             case "重逢"->change(v,"亲近",2);
             case "献上"->change(v,"关怀",2);
             case "安静陪伴"->{change(v,"亲近",1);change(v,"默契",1);}
+            case "约定兑现"->{change(v,"信任",2);change(v,"亲近",1);}
             case "被主人直接伤到"->{if(v.contains("hurt") && now-v.getLong("hurt")<6000)change(v,"信任",-1);v.putLong("hurt",now);}
         }
         b.put("ownerBond",v);

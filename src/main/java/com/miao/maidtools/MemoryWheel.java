@@ -10,6 +10,8 @@ final class MemoryWheel {
         String kind=e.getString("kind");var traits=book.getCompound("traits");
         int score=switch(kind){
             case "应急进食","告别"->88;
+            case "约定信物"->80;
+            case "约定兑现"->72;
             case "重逢","大型委托","如愿获赠","心愿实现"->72;
             case "主人赠礼"->46;
             case "共同挖掘"->48+traits.getInt("细致")/4;
