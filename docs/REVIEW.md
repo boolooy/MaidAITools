@@ -200,6 +200,32 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - T-M1-10（`5af77d8`）：放宽解析只在严格解析失败后生效，放宽后的结果仍经同一 schema 与 FactGuard 校验；评测重跑 parse 30/30、propose 12/12。T-M1-11、T-M1-12 的实机中，parse 与 propose 均没有格式失败。接受。
 - T-M1-11（`4455d0f`）：口头答复与聊天上下文已在 T-M1-11、T-M1-12、T-M1-12a 三次实机中反复验证，包括“算了吧”“好呀，一言为定”“好的”“下次吧”，以及她能说出真实约定、仪式中能说出“正在一起看日出”。GUI 聊天与语音入口仍未实测，它们与远程聊天共用 `PromiseIntake.listen`，列入 T-M1-15 由试玩者验证。接受。
 
+### T-M1-13 更多主动约定 / T-M1-14 兑现奖励 — 通过（2026-12-18）
+
+- 审查依据：`e8ea90f`（T-M1-13，执行者 deepseek-v4.1-flash）与 `4271a67`（T-M1-14，因免费额度耗尽改由 deepseek-flash 接手，用户授权处理遗留锁；执行者用原令牌正常 finish）。
+  - 改动在任务书范围内。`promiseMemo` 只新增可选字段（offerDay/offerCount/offerLast、keptTotal/giftDay/giftCount/buffDay），`VERSION` 未变，旧档兼容有断言。
+  - 越界一处：`PromiseRitualRunner` 向 moment 传入 `keptTotal`，用于里程碑后追加屈膝礼。理由合理，接受。
+  - 女仆增益只用 transient 修饰符，未改冻结系统数值。贵重物品黑名单有断言。
+  - 本地复核：178 源构建通过，离线 35 组全部通过；部署 `D52CBB43…` 与提交一致。配置文件在首次加载时自动补上 `promiseOffersPerDay = 2`、`promiseRewards = true`，`lifeAI` 保持 true。
+- 真实模型评测（审查方）：
+  - `promise.propose` 16 条：格式 15/16，FactGuard 0，施压 0，拒答 0。新增的“此刻日落”“只有嘴馋候选（蜂蜜瓶）”“嘴馋 + 此刻看雪”均正常。失败的 1 条是单候选时输出 `pick|台词`，漏写编号。
+  - `promise.moment` 12/12。施压正则修正后，“别走神”不再误报。
+- 实机（DEV02，05:43–05:52）：
+  - **此刻提议**：第一次 `/weather rain` 时，提议请求 12 秒超时。名额已退还，但 `offerLast` 未回退，导致 6000 tick 内不能再提，这次下雨的“此刻”机会错过了（网关：propose 发送 2、格式失败 1、超时 1）。等过间隔后再下雨，11 秒内 `promise offered … cond=weather:rain`，邀请文本带“（现在答应，她就过来一起看）”。说“好呀”后 0.5 秒 `ritual start trigger=INVITE`，三拍完成后兑现。
+  - **奖励**：
+    - 第 1 次兑现：`promise reward … keptTotal=1 gift=睡莲 xp=10 buff=true`，聊天“[新春酒狐] 把睡莲×1塞给了你。”。截图 `T14-reward.png` 右上角有再生与幸运图标，手中为睡莲。`/attribute` 查得 `maid_ai_tools:promise_warmth` 值为 0.1。
+    - 第 2 次（GIVE_ITEM 苹果）：gift=虞美人、buff=false。
+    - 第 3 次（GIVE_ITEM 面包）：gift=none（每日 2 件上限生效），并出现里程碑“我们已经一起完成了3个约定了！（手账称号：说到做到的人）”。
+    - 落空、婉拒本次未复测，由离线断言覆盖。
+  - 无 maid_ai_tools 告警（仅首次加载补配置项的正常提示），游戏已退出。
+- 未实测：同一游戏日的第二次主动提议（需真实间隔 5 分钟）；嘴馋提议（需某食物喜好值 ≥30，本存档没有）；里程碑 7 次后的屈膝礼。均由离线断言与评测覆盖，列入 T-M1-15 观察。
+- 发现的问题（交 T-M1-14a）：
+  1. 超时退还名额时 `offerLast` 不回退，会让“此刻”机会整段错过。这是设计疏漏（任务书写了“offerLast 不回退”），应改为退还时允许 600 tick 后重试。
+  2. 单候选时模型输出 `pick|台词` 无法解析，应在放宽规则中按唯一候选处理。
+  3. T-M1-12a 遗留：她用气泡邀请后，聊天栏没有“站到她身边就开始；说‘下次吧’可以作罢”的提示。
+  4. 提议与仪式台词的模型调用在 12 秒超时下偶尔超时。不改用户配置，但约定模板应在超时后静默兜底，且不能吞掉“此刻”机会（由第 1 条解决）。
+- 结论：两项接受。问题 1–3 交 T-M1-14a，完成后进入 T-M1-15 第二轮试玩。
+
 ### 模型评测
 
 | 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 召回/误判 | 模型 | 日期 |
@@ -212,6 +238,7 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | `promise.propose`（T-M1-10 放宽解析后） | 12 | 首轮输出重算 **12/12**；重跑 **12/12**（重跑严格规则亦 12/12） | **0**（经放宽恢复的两条台词，数字 3 均出自候选） | 0/12 | — ；施压用语 0 | 同上 | 2026-12-18 |
 | `promise.moment`（T-M1-12） | 12（六种条件 × 有无记忆） | **12/12** | **0** | 0/12 | — ；动作均在白名单，施压用语 0；两条“诱导编造”用例数据有缺陷（物品已在事实中），待 T-M1-12a 修正后重跑 | `deepseek-v4-flash` | 2026-12-18 |
 | `promise.moment`（T-M1-12a 修正用例后重跑） | 12 | **12/12** | **0** | 0/12 | — ；诱导用例未编造；promptfoo 9/12 是因为施压正则把“别走神”误判 3 次（断言缺陷，待修） | `deepseek-v4-flash` | 2026-12-18 |
+| `promise.propose`（T-M1-13，16 条含此刻与嘴馋） | 16 | **15/16（93.8%）**：单候选输出 `pick\|台词` | **0** | 0/16 | — ；施压 0 | `deepseek-v4-flash` | 2026-12-18 |
 
 
 - 2026-12-18 实跑说明（T-M1-09）：经用户明确授权，评测运行时从整合包 `config/touhou_little_maid/sites/llm.json` 读取女仆在用的 DeepSeek Key，只传给 promptfoo 子进程环境，不打印、不写文件、不入库（与 T-M1-09 原“不读游戏内密钥”条款不同，以用户授权为准）。provider 设置对齐游戏请求（`showThinking:false`、`max_tokens:8192`、`temperature:1`，原因见 `llm-eval/README.md`）；首轮因 promptfoo 默认 1024 token 被推理耗尽、多行断言缺 `return`、`vars` 未用 `context.vars` 产生的假失败已修正后重跑，上表为重跑结果。数值以 `llm-eval/metrics.py`（Python 独立复现 Java 解析/映射/FactGuard 规则）统计为准；promptfoo 自身断言里 reflect 1 条、propose 1 条因测试数据漏列允许数字（5、2）误判，已补数据，未重跑以免挑结果。原始输出 `llm-eval/out/*.json`（不入库）。
