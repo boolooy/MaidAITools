@@ -117,6 +117,14 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - 未实机覆盖（如实记录，可接受）：气泡成功渲染的逐帧证据、6 条上限提示、`lifeAI=false` 不发送（网关层 M0 已验）、TLM 女仆 AI 聊天框路径（`GuideChatMixin`，仅编译与代码核对）。
 - 结论：接受，移入已完成；T-M1-05 依赖解除。
 
+### T-M1-05 兑现循环、落空提及与续约 — 通过（2026-12-17）
+
+- 审查依据：提交 `7696e53`；改动文件均在允许列表（新增 `promise/PromiseLoop`；修改 `PromiseCommands`、`MaidAiToolsMod`、`OwnerGifts` +1 行、`Interests` +1 行、`LifeJournal` describe 开关 +3 行、`MemoryWheel` preserve 开关 +2 行、`MaidToolsCommand`、`MaidHelp`）。`git diff 7ee7ac2..HEAD` 确认 `LifeDirector`/`MaidCompanions`/`HouseholdBudget` 未动；`OwnerCare` 仅有 M0 阶段的 r60.1 修复；`PromiseLoop` 只 import `PromiseBridge` 与 `llm`/MC 类。
+- 行为核对：`tick` 每 20 tick、跳过无 `promises` 键者；先 `expire` 再按快照推进（离线主人 = +∞ 距离，WAIT_RETURN 先记离开再记返回），阈值达到才 `resolve(KEPT)` 并统一走 `kept`；`kept` 写日志、每类别每日首次 `bond(约定兑现)`、变化账本与本地气泡；`lapsed` 只写日志/账本/入提及队列、不调用 bond；提及要求 `calmNear(8)` 且气泡成功才发聊天并入续约窗口；`gifted` 只推进同物品 ID 且未超时的 ACTIVE GIVE_ITEM；`lapseNow` 仅限加载中的指定女仆；`/maidtools promise lapse` 为 OP 2；损坏条目 WARN 节流；tick 外层 try/catch 节流 200 tick。
+- 实机证据核对（`T-M1-05-session.log.txt` + 两张手账截图）：a 雨天 30.8 秒 `promise kept thread=4`，变化页“约定·兑现”“主人关系 亲近+1、信任+2 原因：约定兑现”“记忆·珍藏·重要度 72”；b 苹果赠礼 `promise kept thread=5` 与“已收到 苹果 ×1。”；c 离开 80 格再返回 `promise kept thread=6 WAIT_RETURN`；d `promise lapsed thread=7` + 变化页“落空 · 没赶上，不扣关系” + 提及聊天行 + `promise renewed thread=8 previous=7` 与“续约成立：一起看日落（3天内）。”，主人关系前后均为 亲近5 信任6 默契1 关怀4（未扣分）；`/weather clear` 已恢复，无 `com.miao` 异常，游戏已退出。
+- 备注（非阻塞）：其一，短时间连续兑现时 `Interests.bond` 既有“同原因 1200 tick 冷却”会抑制第二次关系加成（本次第三次兑现 33 秒后发生，日志与账本仍记录，数值在每日上限内，属既有机制，不另登记缺陷）。其二，`PromiseLoop` 为实体胶水层，无独立离线 Check（任务未要求）。其三，性能以 `LoopBench` 测纯逻辑部分 1.3 µs/次，`snapshot` 的实体/群系读取未在游戏内 nanoTime，已如实记录。
+- 结论：接受，移入已完成；T-M1-06、T-M1-07、T-M1-08 依赖解除。
+
 （M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
 ### 模型评测
