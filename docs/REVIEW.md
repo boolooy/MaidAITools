@@ -125,6 +125,15 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - 备注（非阻塞）：其一，短时间连续兑现时 `Interests.bond` 既有“同原因 1200 tick 冷却”会抑制第二次关系加成（本次第三次兑现 33 秒后发生，日志与账本仍记录，数值在每日上限内，属既有机制，不另登记缺陷）。其二，`PromiseLoop` 为实体胶水层，无独立离线 Check（任务未要求）。其三，性能以 `LoopBench` 测纯逻辑部分 1.3 µs/次，`snapshot` 的实体/群系读取未在游戏内 nanoTime，已如实记录。
 - 结论：接受，移入已完成；T-M1-06、T-M1-07、T-M1-08 依赖解除。
 
+### T-M1-06 兑现后的解读与余韵 — 通过（2026-12-17）
+
+- 审查依据：提交 `78067f9`；改动文件均在允许列表（新增 `promise/PromiseReflect`、`llm-eval/promise.reflect/promptfooconfig.yaml`；修改 `PromisePrompts`、`PromiseLoop`（kept 改调 `PromiseReflect.start`、tick 调 `PromiseReflect.tick`）、`PromiseIntake.reset` +1 行、`PromiseIntentCheck`、`llm-eval/README.md`、REVIEW/STATUS/HANDOFF）；`git show --name-only` 证实未改主包任何文件。
+- 行为核对：`start` 构造 e1 + 最多 5 条记忆、allowName（名/主人/赠物名/整份 watchlist）、persona 600；超 1800 先减记忆再由 `reflectV1` 截角色；P1_REACTION、kind `promise.reflect`；`submit` 返回 false 直接兜底。回调重查主人与女仆、`FactGuard.check([line],[ref],watchlist∪贵重物品)` 失败调 `reportGuardFailure` 并兜底；非赠物 KEEPSAKE→QUIET；兜底台词 `keptLine`、GIVE_ITEM→KEEPSAKE 其余→QUIET。余韵只写 `PromiseMemo` 回响/约定信物日志/摇尾巴/变化账本（tone note），不调用 bond 或任何数值接口（grep 核对无关系写入）。气泡占用最多重试 600 tick、队列上限 8；RECALL 用本地 `recallLine`，要求 calmNear(10)、together、条件 holds、recallReady（24000 tick 间隔由 `PromiseMemo` 保证），成功才 `usedRecall` 并记“想起”。
+- 测试与评测：`PromiseIntentCheck` 112 断言（+21，含 reflectV1 与独立书写模板逐字比对、赠物 KEEPSAKE 开关、1800 上限、REFLECT_V1 正反例）；全量 29 组通过；`promptfoo validate config` 通过、YAML 提示与 Java 输出（赠物/非赠物）逐字一致（执行 Agent 用脚本核对，本次审查复核 YAML 结构与模板一致）、echo 试跑 0 执行错误；评测表已加行并如实写“未评测”。
+- 实机核对（`T-M1-06-session.log.txt`、`T-M1-06-b/c/d` 截图）：thread=9 雨天兑现 1.75 秒后 `promise reflected … echo=RECALL line=…`（模型台词 37 字，无编造数字/名称）→ 6.25 秒后 `promise recalled … thread=9`；`---AI统计` 网关行 `promise.reflect 发送6 成功6 格式失败0 校验失败0 超时0 错误0 …`；气泡截图显示新春酒狐头顶模型台词“主人，苹果收到啦，约定实现啦，酒狐好开心！”（thread=10，echo=QUIET）；thread=14 钻石赠物 `echo=KEEPSAKE`，截图“记忆”页含 `重要度 80 · 约定信物 · 主人送的钻石，是我们约定的信物`，`---回忆 珍藏` 同步；`/weather clear` 已恢复；无 `com.miao` 异常，游戏已退出。
+- 备注（非阻塞）：其一，前 4 次赠物模型选 QUIET/RECALL，第 5 次（钻石，“当作我们的信物”）才选 KEEPSAKE——属于模型选择分布，兜底与 KEEPSAKE 执行路径均已由代码和本次实机覆盖；在 `llm-eval` 实跑后可观察 KEEPSAKE 比例。其二，thread=11/12/13 的 RECALL 回响因她当时气泡频繁（`calmNear` 要求无气泡）且随后转晴未触发，RECALL 机制已由 thread=9 实机验证。其三，兜底路径、600 tick 过期、非赠物 KEEPSAKE→QUIET 仅代码/离线覆盖，未实机触发。其四，性能要求（构造 ≤2 ms、RECALL 检查 ≤0.05 ms）未单独计时，构造为少量 NBT 读取与字符串拼接、RECALL 检查仅在存在 RECALL 回响时解析 ≤8 条回响。
+- 结论：接受，移入已完成；T-M1-07、T-M1-08 可领取（建议 07 随后做，以便 PROPOSE_AGAIN 生效）。
+
 （M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
 ### 模型评测
