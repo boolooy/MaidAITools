@@ -1,5 +1,7 @@
 package com.miao.maidtools;
 
+import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.IChatBubbleData;
+import com.github.tartaricacid.touhoulittlemaid.entity.chatbubble.implement.TextChatBubbleData;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.github.tartaricacid.touhoulittlemaid.entity.task.TaskManager;
 import com.github.tartaricacid.touhoulittlemaid.ai.manager.entity.MaidAIChatManager;
@@ -55,6 +57,26 @@ public final class PromiseBridge {
     public static boolean bubble(EntityMaid m, String text) {
         if (m == null || text == null || LifeJournal.silent(m)) return false;
         return LifeEvents.bubble(m, text);
+    }
+
+    /**
+     * Ritual beat/invite bubble: replace whatever bubble she currently shows (e.g. TLM's reply bubble) so
+     * the line is not pushed to chat just because the slot is busy. Silent mode or failure returns false.
+     */
+    public static boolean ritualBubble(EntityMaid m, String text) {
+        if (m == null || text == null || LifeJournal.silent(m)) return false;
+        try {
+            if (!m.isAlive() || m.isRemoved() || m.isSleeping()) return false;
+            var manager = m.getChatBubbleManager();
+            var collection = manager.getChatBubbleDataCollection();
+            if (!collection.isEmpty()) {
+                for (long key : collection.keySet().toLongArray()) manager.removeChatBubble(key);
+            }
+            manager.addChatBubble(TextChatBubbleData.create(82, Component.literal(text.strip()), IChatBubbleData.TYPE_2, 0));
+            return true;
+        } catch (RuntimeException ex) {
+            return false;
+        }
     }
 
     public static List<EntityMaid> ownedLoaded(ServerPlayer p) {
@@ -160,6 +182,13 @@ public final class PromiseBridge {
 
     public static boolean ritualActive(EntityMaid maid) {
         return PromiseRitualRunner.active(maid);
+    }
+
+    /** Description and held percentage of the ritual in progress, or null when she has none. */
+    public record RitualProgress(String described, int percent) {}
+
+    public static RitualProgress ritualProgress(EntityMaid maid) {
+        return PromiseRitualRunner.progress(maid);
     }
 
     public static boolean ritualFree(EntityMaid maid, ServerPlayer owner) {

@@ -167,6 +167,10 @@ public final class PromiseProposer {
             if (p == null) return;
             EntityMaid m = MaidRegistry.liveEntity(server, maidId);
             if (m == null || !m.isAlive() || m.isRemoved() || !m.isOwnedBy(p) || m.level() != p.level()) return;
+            if (PromiseBridge.ritualActive(m)) {
+                LOG.info("promise propose skipped ritual active maid={}", maidId);
+                return;
+            }
             FactGuard.Verdict verdict = FactGuard.check(facts, parsed, List.of("line"), List.of(), watchlist);
             if (!verdict.ok()) {
                 LOG.info("promise propose guard rejected maid={} reason={}", maidId, verdict.reason());

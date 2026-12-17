@@ -100,6 +100,40 @@ public class PromiseReplyCheck {
         String s8 = PromiseContext.summary(many, t0, null, false);
         ok(s8.contains("那个地方"), "null labels fall back to 那个地方");
 
+        // ---- 5b. active ritual in chat context ----
+        var dawnRitual = new PromiseBridge.RitualProgress("一起看日出", 50);
+        String r1 = PromiseContext.summary(new CompoundTag(), t0, labels, true, dawnRitual);
+        ok(r1.equals("此刻：我正和主人一起看日出（已经50%），天正在亮起来。"), "ritual-only context: " + r1);
+        ok(!r1.contains("约定提示"), "no hint while ritual is active");
+        ok(r1.startsWith("此刻："), "ritual line comes first");
+        var rainRitual = new PromiseBridge.RitualProgress("下雨时一起看雨", 10);
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, rainRitual)
+                .equals("此刻：我正和主人一起看雨（已经10%），正下着雨。"), "rain ritual context");
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, new PromiseBridge.RitualProgress("下雪时一起看雪", 100))
+                .contains("（已经100%），正下着雪。"), "snow ritual context");
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, new PromiseBridge.RitualProgress("晴天时一起晒太阳", 35))
+                .contains("我正和主人一起晒太阳（已经35%），阳光正好。"), "clear ritual context");
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, new PromiseBridge.RitualProgress("一起看日落", 0))
+                .contains("一起看日落（已经0%），天正慢慢暗下来。"), "dusk ritual context");
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, new PromiseBridge.RitualProgress("一起看夜空", 77))
+                .contains("一起看夜空（已经77%），夜空正好。"), "night ritual context");
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, new PromiseBridge.RitualProgress("一起看日出", -5))
+                .contains("（已经0%）"), "negative percent clamps to 0");
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, new PromiseBridge.RitualProgress("一起看日出", 150))
+                .contains("（已经100%）"), "percent above 100 clamps to 100");
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, true, new PromiseBridge.RitualProgress(" ", 10))
+                .equals(PromiseContext.HINT), "blank ritual description falls back to hint");
+        String rBook = PromiseContext.summary(book, t0 + 24000, labels, true, dawnRitual);
+        ok(rBook.startsWith("此刻：我正和主人一起看日出（已经50%），天正在亮起来。" + PromiseContext.HEADER),
+                "ritual line precedes the promise header: " + rBook);
+        ok(rBook.contains("说好了还没做"), "promise lines remain after ritual line");
+        ok(!rBook.contains(PromiseContext.HINT.strip()), "no hint in ritual context with promises");
+        String rMany = PromiseContext.summary(many, t0, labels, false, dawnRitual);
+        ok(rMany.startsWith("此刻：我正和主人一起看日出"), "ritual line first even with many promises");
+        ok(rMany.codePointCount(0, rMany.length()) <= PromiseContext.MAX_CODE_POINTS,
+                "ritual + many promises within cap: " + rMany.codePointCount(0, rMany.length()));
+        ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, null).isEmpty(), "null ritual keeps old behavior");
+
         // ---- 6. performance ----
         long start = System.nanoTime();
         int hits = 0;

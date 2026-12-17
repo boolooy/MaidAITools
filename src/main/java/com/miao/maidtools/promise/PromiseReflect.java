@@ -179,7 +179,7 @@ public final class PromiseReflect {
     /** Bubble now, or keep it up to 600 ticks while her bubble slot is busy / she is unavailable. */
     private static void showOrQueue(MinecraftServer server, EntityMaid m, String line) {
         if (line == null || line.isBlank()) return;
-        if (PromiseBridge.bubble(m, line)) return;
+        if (!PromiseBridge.ritualActive(m) && PromiseBridge.bubble(m, line)) return;
         PENDING.add(new PendingBubble(m.getUUID(), line, server.getTickCount() + BUBBLE_RETRY_TICKS));
         while (PENDING.size() > MAX_PENDING_BUBBLES) PENDING.remove(0);
     }
@@ -197,7 +197,7 @@ public final class PromiseReflect {
                     continue;
                 }
                 EntityMaid m = MaidRegistry.liveEntity(server, pending.maid());
-                if (m != null && PromiseBridge.bubble(m, pending.line())) it.remove();
+                if (m != null && !PromiseBridge.ritualActive(m) && PromiseBridge.bubble(m, pending.line())) it.remove();
             }
         }
         for (ServerLevel level : server.getAllLevels()) {
@@ -214,6 +214,7 @@ public final class PromiseReflect {
 
     /** Local text only: the earliest ready RECALL echo whose condition currently holds, when she is calm and together. */
     private static void recall(MinecraftServer server, EntityMaid m) {
+        if (PromiseBridge.ritualActive(m)) return;
         ServerPlayer owner = server.getPlayerList().getPlayer(m.getOwnerUUID());
         if (owner == null) return;
         CompoundTag book = PromiseBridge.book(m, false);

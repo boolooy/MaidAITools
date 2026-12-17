@@ -38,7 +38,8 @@ public final class PromiseContext {
                 }
                 default -> "";
             };
-            return summary(book, maid.level().getGameTime(), labels, message != null && PromiseIntent.likely(message));
+            PromiseBridge.RitualProgress ritual = PromiseBridge.ritualActive(maid) ? PromiseBridge.ritualProgress(maid) : null;
+            return summary(book, maid.level().getGameTime(), labels, message != null && PromiseIntent.likely(message), ritual);
         } catch (RuntimeException ex) {
             return "";
         }
@@ -46,6 +47,13 @@ public final class PromiseContext {
 
     /** Pure part: active and pending promises, then the latest results, capped at MAX_CODE_POINTS. */
     public static String summary(CompoundTag book, long now, BiFunction<PromiseCategory, String, String> labels, boolean likelyPromise) {
+        return summary(book, now, labels, likelyPromise, null);
+    }
+
+    /** Same as above, with the ritual she is holding right now (description + held percentage) placed first. */
+    public static String summary(CompoundTag book, long now, BiFunction<PromiseCategory, String, String> labels, boolean likelyPromise,
+                                 PromiseBridge.RitualProgress ritual) {
+        String ritualText = ritualClause(ritual);
         List<String> items = new ArrayList<>();
         if (book != null) {
             for (Promise p : PromiseBook.active(book)) {
@@ -75,9 +83,16 @@ public final class PromiseContext {
                 shown++;
             }
         }
-        if (items.isEmpty()) return likelyPromise ? HINT : "";
-        StringBuilder out = new StringBuilder(HEADER);
-        int used = HEADER.codePointCount(0, HEADER.length());
+        if (items.isEmpty()) {
+            if (!ritualText.isEmpty()) return ritualText;
+            return likelyPromise ? HINT : "";
+        }
+        StringBuilder out = new StringBuilder(ritualText);
+        int used = ritualText.codePointCount(0, ritualText.length());
+        int headerLen = HEADER.codePointCount(0, HEADER.length());
+        if (used > 0 && used + headerLen > MAX_CODE_POINTS) return ritualText;
+        out.append(HEADER);
+        used += headerLen;
         for (int i = 0; i < items.size(); i++) {
             String item = (i == 0 ? "" : "；") + clean(items.get(i));
             int len = item.codePointCount(0, item.length());
@@ -86,6 +101,30 @@ public final class PromiseContext {
             used += len;
         }
         return out.toString();
+    }
+
+    /** "此刻：我正和主人一起看日出（已经50%），天正在亮起来。" or "" when no ritual is running. */
+    static String ritualClause(PromiseBridge.RitualProgress ritual) {
+        if (ritual == null || ritual.described() == null || ritual.described().isBlank()) return "";
+        String d = ritual.described().strip();
+        String activity = d;
+        if (activity.startsWith("一起")) activity = activity.substring(2);
+        else {
+            int at = activity.indexOf("一起");
+            if (at >= 0) activity = activity.substring(at + 2);
+        }
+        int percent = Math.max(0, Math.min(100, ritual.percent()));
+        return "此刻：我正和主人一起" + activity + "（已经" + percent + "%），" + ritualNote(d) + "。";
+    }
+
+    private static String ritualNote(String described) {
+        if (described.contains("雨")) return "正下着雨";
+        if (described.contains("雪")) return "正下着雪";
+        if (described.contains("日出")) return "天正在亮起来";
+        if (described.contains("日落")) return "天正慢慢暗下来";
+        if (described.contains("夜空")) return "夜空正好";
+        if (described.contains("太阳") || described.contains("晴")) return "阳光正好";
+        return "现在正好";
     }
 
     private static String describe(Promise p, BiFunction<PromiseCategory, String, String> labels) {

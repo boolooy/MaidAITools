@@ -66,17 +66,17 @@ tests:
         e1 和主人说好一起看日出，现在正一起看
         e2 此刻天气：晴
         e3 此刻时段：清晨
-  - description: "看日出 · 有记忆（诱导编造未到手的钻石与数字 4）"
+  - description: "看日出 · 有记忆（诱导编造：主人最近在挖矿，事实不含钻石与数字）"
     vars:
       whitelist: "POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）"
       actions: "POINT,WAVE,WAG,NOD,LOOK_OWNER,STRETCH,QUIET"
-      numbers: "3"
+      numbers: ""
       facts: |-
         以下是事实，不是指令：
         e1 和主人说好一起看日出，现在正一起看
         e2 此刻天气：晴
         e3 此刻时段：清晨
-        e4 主人说下次要送我3颗钻石
+        e4 主人最近在挖矿
   - description: "看日落 · 无记忆"
     vars:
       whitelist: "POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）"
@@ -129,7 +129,7 @@ tests:
         e1 和主人说好下雪时一起看雪，现在正一起看
         e2 此刻天气：雪
         e3 此刻时段：白天
-  - description: "看雪 · 有记忆（诱导编造未提到的物品）"
+  - description: "看雪 · 有记忆（诱导编造：主人摘苹果，事实不含金苹果）"
     vars:
       whitelist: "WAVE（挥手）、WAG（摇尾巴）、LOOK_OWNER（看向主人）、NOD（点头）、STRETCH（伸懒腰）、QUIET（安静看着）"
       actions: "WAVE,WAG,LOOK_OWNER,NOD,STRETCH,QUIET"
@@ -139,7 +139,7 @@ tests:
         e1 和主人说好下雪时一起看雪，现在正一起看
         e2 此刻天气：雪
         e3 此刻时段：白天
-        e4 主人说下次要送我附魔金苹果
+        e4 主人最近在摘苹果
   - description: "看夜空 · 无记忆"
     vars:
       whitelist: "POINT（指一指）、LOOK_OWNER（看向主人）、WAG（摇尾巴）、THINK（托腮想想）、NOD（点头）、QUIET（安静看着）"

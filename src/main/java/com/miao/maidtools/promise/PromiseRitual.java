@@ -46,8 +46,9 @@ public final class PromiseRitual {
     public static final int PAUSE_TIMEOUT = 1200;
     public static final int HOLD_TICKS = 600;
     public static final int PROGRESS_INTERVAL = 20;
-    public static final int BEAT_2_TICK = 200;
-    public static final int BEAT_3_TICK = 400;
+    public static final int INVITE_FIRST_BEAT = 60;
+    public static final int OWNER_FIRST_BEAT = 20;
+    public static final int BEAT_GAP = 200;
     public static final double PAUSE_DISTANCE = 8.0;
     public static final double ABORT_DISTANCE = 24.0;
     public static final double INVITE_START_DISTANCE = 6.0;
@@ -160,11 +161,41 @@ public final class PromiseRitual {
         return event.reason().name().toLowerCase(Locale.ROOT);
     }
 
+    /** Moment facts keep at most max recent memories that mention this condition or the same agreed description. */
+    public static List<String> relevantMemories(List<String> recent, String conditionValue, String described, int max) {
+        List<String> out = new ArrayList<>();
+        if (recent == null || max <= 0) return out;
+        for (String memory : recent) {
+            if (!memoryRelevant(memory, conditionValue, described)) continue;
+            out.add(memory);
+            if (out.size() >= max) break;
+        }
+        return out;
+    }
+
+    public static boolean memoryRelevant(String memory, String conditionValue, String described) {
+        if (memory == null || memory.isBlank()) return false;
+        if (described != null && !described.isBlank() && memory.contains("约定") && memory.contains(described)) return true;
+        return switch (conditionValue == null ? "" : conditionValue) {
+            case "rain" -> memory.contains("雨");
+            case "snow" -> memory.contains("雪");
+            case "dawn" -> memory.contains("日出") || memory.contains("清晨");
+            case "dusk" -> memory.contains("日落") || memory.contains("黄昏");
+            case "night" -> memory.contains("夜空") || memory.contains("星");
+            case "clear" -> memory.contains("太阳") || memory.contains("晴");
+            default -> false;
+        };
+    }
+
     private void enterHold(List<Event> out) {
         phase = Phase.HOLD;
         holdTicks = 0;
         out.add(new HoldStart());
-        out.add(new Beat(1));
+    }
+
+    /** First beat is delayed after entering HOLD so an invitation bubble is not overwritten at once. */
+    public int firstBeatTick() {
+        return trigger == Trigger.INVITE ? INVITE_FIRST_BEAT : OWNER_FIRST_BEAT;
     }
 
     private List<Event> advanceHold(List<Event> out) {
@@ -174,10 +205,14 @@ public final class PromiseRitual {
             out = ensure(out);
             out.add(new Progress(PROGRESS_INTERVAL, Math.min(holdTicks, HOLD_TICKS)));
         }
-        if (holdTicks == BEAT_2_TICK) {
+        int first = firstBeatTick();
+        if (holdTicks == first) {
+            out = ensure(out);
+            out.add(new Beat(1));
+        } else if (holdTicks == first + BEAT_GAP) {
             out = ensure(out);
             out.add(new Beat(2));
-        } else if (holdTicks == BEAT_3_TICK) {
+        } else if (holdTicks == first + 2 * BEAT_GAP) {
             out = ensure(out);
             out.add(new Beat(3));
         }

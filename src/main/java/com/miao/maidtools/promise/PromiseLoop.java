@@ -97,7 +97,7 @@ public final class PromiseLoop {
         scanInvite(maid, owner, book, world, now);
         // 3. mention the oldest lapsed promise once when she is calm and the owner is close
         OptionalInt mention = PromiseMemo.nextMention(book);
-        if (mention.isPresent() && owner != null && PromiseBridge.calmNear(maid, owner, 8)) {
+        if (mention.isPresent() && owner != null && !PromiseBridge.ritualActive(maid) && PromiseBridge.calmNear(maid, owner, 8)) {
             Promise target = findInHistory(book, mention.getAsInt());
             if (target == null) {
                 PromiseMemo.mentioned(book, mention.getAsInt(), now); // nothing to describe; drop it

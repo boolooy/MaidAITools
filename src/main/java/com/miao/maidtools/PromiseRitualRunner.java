@@ -84,6 +84,15 @@ public final class PromiseRitualRunner {
         return maid != null && SESSIONS.containsKey(maid.getUUID());
     }
 
+    /** Current ritual description and held percentage for chat context; null when none is active. */
+    static PromiseBridge.RitualProgress progress(EntityMaid maid) {
+        if (maid == null) return null;
+        Session session = SESSIONS.get(maid.getUUID());
+        if (session == null) return null;
+        int percent = Math.max(0, Math.min(100, session.machine.holdTicks() * 100 / PromiseRitual.HOLD_TICKS));
+        return new PromiseBridge.RitualProgress(session.described, percent);
+    }
+
     public static void reset() {
         SESSIONS.clear();
         PromiseCelebrate.reset();
@@ -207,9 +216,10 @@ public final class PromiseRitualRunner {
         for (PromiseRitual.Event event : events) {
             if (event instanceof PromiseRitual.Invite) {
                 String line = PromiseText.inviteLine(session.condition);
-                PromiseBridge.bubble(maid, line);
-                String name = maid.getName().getString();
-                PromiseBridge.tell(owner, "[" + name + "] " + line + "（站到她身边就开始；说‘下次吧’可以作罢）");
+                if (!PromiseBridge.ritualBubble(maid, line)) {
+                    String name = maid.getName().getString();
+                    PromiseBridge.tell(owner, "[" + name + "] " + line + "（站到她身边就开始；说‘下次吧’可以作罢）");
+                }
             } else if (event instanceof PromiseRitual.HoldStart) {
                 release(session, maid);
             } else if (event instanceof PromiseRitual.Progress progress) {
@@ -282,7 +292,8 @@ public final class PromiseRitualRunner {
         facts.event("此刻时段：" + timeLabel(world.timeOfDay()));
         String site = PromiseBridge.siteLabel(maid, owner, world.siteKey());
         if (!site.isBlank()) facts.event("此刻地点：" + site);
-        for (String memory : PromiseBridge.recentMemories(maid, 2)) if (facts.event(memory) == null) break;
+        List<String> memories = PromiseRitual.relevantMemories(PromiseBridge.recentMemories(maid, 12), session.conditionValue, session.described, 2);
+        for (String memory : memories) if (facts.event(memory) == null) break;
         facts.allowName(maidName);
         facts.allowName("主人");
         for (String name : watchlist) facts.allowName(name);
@@ -340,7 +351,7 @@ public final class PromiseRitualRunner {
             MaidMotion motion = motionFor(beat.action());
             if (motion != null) MaidActionManager.ritual(maid, owner, motion, MaidExpression.forMotion(motion));
         }
-        if (!PromiseBridge.bubble(maid, beat.line())) {
+        if (!PromiseBridge.ritualBubble(maid, beat.line())) {
             PromiseBridge.tell(owner, "[" + maid.getName().getString() + "] " + beat.line());
         }
     }
