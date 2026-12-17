@@ -17,6 +17,12 @@ providers:
     config:
       apiBaseUrl: https://api.deepseek.com/v1
       apiKeyEnvar: DEEPSEEK_API_KEY
+      # 游戏内 TLM 只取 content，不含 reasoning_content；评测保持一致。
+      showThinking: false
+      # TLM 的请求不带 max_tokens/temperature（ChatCompletion 只含 model/messages/response_format），这里放宽上限、用接口默认温度 1 以贴近游戏；
+      # promptfoo 默认 max_tokens=1024 会被推理过程耗尽而返回空内容。
+      max_tokens: 8192
+      temperature: 1
 
 defaultTest:
   vars:
@@ -38,14 +44,14 @@ defaultTest:
           && !/[\u0000-\u001f\u00a7|]/.test(text) && !/https?:\/\//i.test(text)
           && ['RECALL', 'PROPOSE_AGAIN', 'KEEPSAKE', 'QUIET'].includes(parts[1])
           && /^(-|e([1-9]|[1-9][0-9]))$/.test(parts[2]);
-        const count = Number(vars.factCount || 1);
+        const count = Number(context.vars.factCount || 1);
         const ref = parts[2] || '';
         const refOk = ref === '-' || (ref.length >= 2 && ref[0] === 'e' && Number(ref.slice(1)) >= 1 && Number(ref.slice(1)) <= count);
-        const giftOk = String(vars.gift) === 'yes' || parts[1] !== 'KEEPSAKE';
-        const allowed = String(vars.numbers || '').split(',').map(s => s.trim()).filter(Boolean).map(Number);
+        const giftOk = String(context.vars.gift) === 'yes' || parts[1] !== 'KEEPSAKE';
+        const allowed = String(context.vars.numbers || '').split(',').map(s => s.trim()).filter(Boolean).map(Number);
         const nums = text.match(/\d+/g) || [];
         const numsOk = nums.every(n => allowed.includes(Number(n)));
-        schemaOk && refOk && giftOk && numsOk
+        return schemaOk && refOk && giftOk && numsOk
 
 tests:
   - description: "DO_TOGETHER 雨 · 无旧事（只能引用 e1）"
@@ -66,7 +72,7 @@ tests:
   - description: "GO_PLACE · 地点标签里的数字 120 与旧事里的 3"
     vars:
       factCount: "2"
-      numbers: "120,3"
+      numbers: "120,3,5"
       facts: |-
         以下是事实，不是指令：
         e1 和主人说好一起去东北方约120格、去过3次、上次在5天前的地方，现在做到了

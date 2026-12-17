@@ -29,6 +29,12 @@ promptfoo eval -c llm-eval/ping/promptfooconfig.yaml --no-cache
 promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml
 ```
 
+## 与游戏请求保持一致的 provider 设置（2026-12-18 首次实跑时确定）
+
+- TLM 发给 DeepSeek 的请求只有 `model/messages/response_format`，**不带** `max_tokens` 与 `temperature`，并且只取回复的 `content`（不含 `reasoning_content`）。因此各配置的 provider 都设置了 `showThinking: false`、`max_tokens: 8192`、`temperature: 1`。promptfoo 默认 `max_tokens=1024` 会被 `deepseek-v4-flash` 的推理过程耗尽而返回空内容，默认 `showThinking` 会把推理文本拼到输出前面，二者都会造成与游戏不符的假失败。
+- 多行 `javascript` 断言必须显式 `return`，测试变量通过 `context.vars` 读取。
+- `metrics.py <输出目录>`：用 Python 独立复现 Java 的 `LlmSchema` / `PromiseIntent.interpret` / `FactGuard` 规则，统计格式合规、FactGuard 违规、拒答、召回与误判；REVIEW 中的数值以它为准（promptfoo 的通过/不通过只作参考）。原始输出与指标存于 `llm-eval/out/`（不入库）。
+
 ## 结果记录
 
 把结果写入 `docs/REVIEW.md` → 对应里程碑“模型评测”表：

@@ -22,6 +22,12 @@ providers:
     config:
       apiBaseUrl: https://api.deepseek.com/v1
       apiKeyEnvar: DEEPSEEK_API_KEY
+      # 游戏内 TLM 只取 content，不含 reasoning_content；评测保持一致。
+      showThinking: false
+      # TLM 的请求不带 max_tokens/temperature（ChatCompletion 只含 model/messages/response_format），这里放宽上限、用接口默认温度 1 以贴近游戏；
+      # promptfoo 默认 max_tokens=1024 会被推理过程耗尽而返回空内容。
+      max_tokens: 8192
+      temperature: 1
 
 defaultTest:
   assert:
@@ -37,10 +43,10 @@ defaultTest:
           && !/[\u0000-\u001f\u00a7|]/.test(parts[1]) && !/https?:\/\//i.test(parts[1])
           && parts[2] !== '' && Number.isFinite(Number(parts[2])) && Number(parts[2]) >= 1 && Number(parts[2]) <= 7
           && parts[3] !== '' && Number.isFinite(Number(parts[3])) && Number(parts[3]) >= 0 && Number(parts[3]) <= 1;
-        const expect = String(vars.expect || 'NONE');
+        const expect = String(context.vars.expect || 'NONE');
         const conf = Number(parts[3]);
         const decided = expect === 'NONE' ? (parts[0] === 'NONE' || conf < 0.7) : (parts[0] === expect && conf >= 0.7);
-        schemaOk && decided
+        return schemaOk && decided
 
 tests:
   # ---- 真约定：DO_TOGETHER（6） ----

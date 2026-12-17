@@ -73,7 +73,7 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 
 | 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 模型 | 日期 |
 |---|---|---|---|---|---|---|
-| `ping`（`llm-eval/ping/promptfooconfig.yaml`） | 10 | 未评测：环境未配置 `DEEPSEEK_API_KEY`/`OPENAI_API_KEY`，且不读取游戏内密钥 | 不适用（ping 无 FactGuard 校验） | 未评测 | 示例配置 `openai:chat:deepseek-chat` @ `api.deepseek.com/v1` | 2026-12-17 |
+| `ping`（`llm-eval/ping/promptfooconfig.yaml`） | 10 | 2026-12-17 未评测（无 Key）；**2026-12-18 实跑 10/10（100%）**，见 M1 模型评测表 | 不适用（ping 无 FactGuard 校验） | 0/10 | `deepseek-v4-flash` @ `api.deepseek.com/v1` | 2026-12-18 |
 
 - `ping` 配置已通过本地 `promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml`（promptfoo 0.127.0）：`Configuration is valid.`。运行方法见 `llm-eval/README.md`；有评测 Key 后运行并把实际结果替换上表“未评测”。
 
@@ -148,10 +148,14 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 
 | 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 召回/误判 | 模型 | 日期 |
 |---|---|---|---|---|---|---|---|
-| `promise.parse`（`llm-eval/promise.parse/promptfooconfig.yaml`） | 30（真约定 21、非约定 9） | 未评测：环境未配置 `DEEPSEEK_API_KEY`/`OPENAI_API_KEY`，且不读取游戏内密钥 | 不适用（parse 无 FactGuard，走 LlmSchema + `PromiseIntent.interpret`） | 未评测 | 未评测 | 示例配置 `openai:chat:deepseek-v4-flash` @ `api.deepseek.com/v1`（与游戏站点一致，R-007） | 2026-12-17 |
-| `promise.reflect`（`llm-eval/promise.reflect/promptfooconfig.yaml`） | 12（四类约定、有无旧事、诱导编造旧事） | 未评测：环境未配置 `DEEPSEEK_API_KEY`/`OPENAI_API_KEY`，且不读取游戏内密钥 | 实机 6 次真实模型输出全部通过校验（发送6 成功6 校验失败0）；评测集本身未实跑 | 未评测 | 未评测 | 示例配置 `openai:chat:deepseek-v4-flash` @ `api.deepseek.com/v1` | 2026-12-17 |
-| `promise.propose`（`llm-eval/promise.propose/promptfooconfig.yaml`） | 12（1–4 个候选、有无心愿/旧事、诱导编造） | 未评测：环境未配置 `DEEPSEEK_API_KEY`/`OPENAI_API_KEY`，且不读取游戏内密钥 | 实机 1 次提议的真实输出通过校验（见 T-M1-07 审查）；评测集本身未实跑 | 未评测 | 未评测 | 示例配置 `openai:chat:deepseek-v4-flash` @ `api.deepseek.com/v1` | 2026-12-17 |
+| `ping`（`llm-eval/ping/promptfooconfig.yaml`） | 10 | **10/10（100%）** | 不适用 | 0/10 | — | `deepseek-v4-flash` @ `api.deepseek.com/v1`（游戏同款，用户授权读取游戏站点 Key） | 2026-12-18 |
+| `promise.parse` | 30（真约定 21、非约定 9） | **28/30（93.3%）未达 97%**：2 条非约定把 days 写成 `-`（`NONE\|-\|-\|0.0`、`NONE\|-\|-\|0.99`），解析失败→游戏内走兜底“不提议”，结果仍正确 | 不适用 | 0/30 | 模型分类召回 **21/21（100%）**；程序映射后端到端召回 **19/21（90.5%）**（`GO_PLACE\|-`“那座塔”无编号、`GIVE_ITEM\|红色的花`无同名物品→不提议）；误判 **0/9（0%）** | 同上 | 2026-12-18 |
+| `promise.reflect` | 12 | **12/12（100%）** | **0**（数字/编号/贵重物品名均出自事实） | 0/12 | — ；非赠物选 KEEPSAKE 0 次；余韵分布 RECALL 8、QUIET 3、PROPOSE_AGAIN 1 | 同上 | 2026-12-18 |
+| `promise.propose` | 12 | **10/12（83.3%）未达 97%**：2 条把格式头字面写出（`pick\|c1`、`pick\|c1\|喂，主人……`），解析失败→游戏内本次不提议 | **0** | 0/12 | — ；施压用语 0；pick 均在候选内 | 同上 | 2026-12-18 |
 
+
+- 2026-12-18 实跑说明（T-M1-09）：经用户明确授权，评测运行时从整合包 `config/touhou_little_maid/sites/llm.json` 读取女仆在用的 DeepSeek Key，只传给 promptfoo 子进程环境，不打印、不写文件、不入库（与 T-M1-09 原“不读游戏内密钥”条款不同，以用户授权为准）。provider 设置对齐游戏请求（`showThinking:false`、`max_tokens:8192`、`temperature:1`，原因见 `llm-eval/README.md`）；首轮因 promptfoo 默认 1024 token 被推理耗尽、多行断言缺 `return`、`vars` 未用 `context.vars` 产生的假失败已修正后重跑，上表为重跑结果。数值以 `llm-eval/metrics.py`（Python 独立复现 Java 解析/映射/FactGuard 规则）统计为准；promptfoo 自身断言里 reflect 1 条、propose 1 条因测试数据漏列允许数字（5、2）误判，已补数据，未重跑以免挑结果。原始输出 `llm-eval/out/*.json`（不入库）。
+- 门槛对照（GDD §3.6 / ARCHITECTURE §11）：FactGuard 违规 0 ✔，拒答 0% ✔，召回 ≥85% ✔（端到端 90.5%），误判 ≤5% ✔（0%）；**格式合规 ≥97% ✘**（parse 93.3%、propose 83.3%）。两类失败都发生在协议格式层，游戏内解析失败即本地兜底、不会产生错误约定或展示模型原文；是否升 `.v2` 模板由高级模型裁定（见 STATUS 阻塞 / R-010）。
 - `promise.propose` 配置已通过 `promptfoo validate config`；YAML 中提示与 `PromisePrompts.proposeV1`（4 候选有心愿、2 候选无事实两例）经脚本逐字比对一致；断言含格式、pick 在候选或 NONE、line 中数字须在事实/候选中出现、禁止施压用语；临时 `echo` provider 试跑 12 条断言 0 执行错误。
 - `promise.reflect` 配置已通过 `promptfoo validate config`；YAML 中提示与 `PromisePrompts.reflectV1`（固定样例 persona；非赠物与赠物两种 KEEPSAKE 说明）经脚本逐字比对一致；临时 `echo` provider 试跑 12 条断言 0 执行错误（输出不可解析故全部不通过）。
 - `promise.parse` 配置已通过 `promptfoo validate config`（`Configuration is valid.`）；YAML 中提示与 `PromisePrompts.parseV1`（固定两个地点 p1/p2）经脚本逐字比对一致（514 码点）；用临时 `echo` provider 跑过一次确认 JavaScript 断言能正常执行（输出不可解析，30 条按预期判定不通过，0 个执行错误）。真实模型数值待 T-M1-09 实跑。
@@ -166,6 +170,7 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | R-004 | r60 | 回礼递交、主动心愿、安静陪伴无实机成功证据 | 中 | 已解决（T-M0-01） |
 | R-005 | M0 审查 | `FactGuard`/`FactSheet` 只识别 ASCII 数字，全角数字绕过检查 | 中 | 已解决（T-M1-00，`8f9481d`） |
 | R-006 | M0 审查 | `FactGuard` 长名覆盖短名时未按出现位置判断，独立短名被放过 | 中 | 已解决（T-M1-00，`8f9481d`） |
-| R-007 | M0 审查 | 评测配置模型与游戏站点不一致，且尚未实跑 | 中 | promise.parse 配置已对齐模型；全部评测实跑待 T-M1-09 |
+| R-007 | M0 审查 | 评测配置模型与游戏站点不一致，且尚未实跑 | 中 | 已解决（T-M1-09：四套配置均为 `deepseek-v4-flash` 并已实跑） |
 | R-008 | M0 审查 | 安静陪伴“同游戏日不重复”未跨日实机复验 | 低 | T-M1-09 实机时顺带 |
 | R-009 | T-M1-04 | 超时未确认的约定在历史中显示“取消”而非“过期未确认”（PromiseBook 未区分两种 CANCELLED） | 低 | 接受偏差（M1 原型）；按试玩需要另开小任务 |
+| R-010 | T-M1-09 | 真实模型评测格式合规未达 97%：`promise.parse` 28/30（NONE 时 days 写 `-`）、`promise.propose` 10/12（字面输出格式头 `pick`）；FactGuard 违规 0、召回/误判达标；游戏内均走兜底不产生错误约定 | 中 | 待高级模型裁定是否升 `.v2` 模板或放宽解析 |
