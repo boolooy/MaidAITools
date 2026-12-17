@@ -1,37 +1,28 @@
 # HANDOFF — 跨会话交接（每次覆盖写，只写最近一次）
 
 - 时间：2026-12-17
-- 会话：执行 Agent（T-M0-06 评测骨架）——M0 全部任务已进入待审查或已完成
+- 会话：高级模型（M0 审查与关闭；M1 任务拆分）
 
-## 本次完成（T-M0-06）
-1. 新增 `llm-eval/README.md`：目录约定（`llm-eval/<kind>/promptfooconfig.yaml`）、提示必须与游戏内逐字一致、断言模拟 `LlmSchema`/`FactGuard`、≥10 条用例、禁止写入密钥、运行与只校验命令、结果写入 `docs/REVIEW.md` 模型评测表、达标线（格式合规≥97%、FactGuard 违规0、拒答≤5%）、ping 模板对应关系。
-2. 新增 `llm-eval/ping/promptfooconfig.yaml`：提示与 `MaidToolsCommand.llmPing` 完全一致（`只输出一行：ok|一个两字中文词。不要输出其他内容。`）；默认示例 provider `openai:chat:deepseek-chat` + `apiBaseUrl: https://api.deepseek.com/v1` + `apiKeyEnvar: DEEPSEEK_API_KEY`（不写入密钥）；`defaultTest` 中一条 JavaScript 断言模拟 `LlmSchema.of("ping", enumOf("status","ok"), text("word",8))`（去空白/围栏、找第一条含竖线行、全角竖线、精确2字段、status=ok、word 1–8 码点、无控制字符/§/竖线/URL）；10 条 ping 用例。
-3. `promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml`（全局 promptfoo 0.127.0）→ `Configuration is valid.`。
-4. 模型实测：**未评测**。环境未设置 `DEEPSEEK_API_KEY` / `OPENAI_API_KEY`，且按安全规则不读取游戏内已存密钥；未发起收费调用。已在 `docs/REVIEW.md` 模型评测表如实填写“未评测”及原因。
-5. 更新 `docs/STATUS.md`（T-M0-06 移入待审查）、`docs/REVIEW.md`（模型评测行）；无 Java 代码改动，无重新构建。
+## 本次完成
+1. **M0 独立审查**：重新构建并运行全部离线测试（25 组通过）；审查 T-M0-01、T-M0-03、T-M0-06，复核执行 Agent 自审的 T-M0-02/04/05。全部通过，M0 关闭。结论与依据见 `docs/REVIEW.md` “高级模型独立复核与 M0 关闭”。
+2. 新登记问题：R-005（全角数字绕过 FactGuard）、R-006（长名覆盖短名过宽）→ T-M1-00；R-007（评测模型与游戏不一致且未实跑）→ T-M1-09；R-008（安静陪伴跨日未复验）→ T-M1-09 顺带。
+3. **M1 契约**（`docs/ARCHITECTURE.md`）：§4.3 修订（地点用“地点键”= `sites[i].time`，因 sites 会轮换；新增 `threshold`，WAIT_RETURN 两阶段；`resolve` 允许 PROPOSED→CANCELLED）；新增 §4.4 `PromiseWorld/PromisePredicates/PromiseMemo`、§4.5 主包 `PromiseBridge`（promise 访问主包的唯一入口，因主包多数方法是包内可见）、§4.6 类分工与主包挂钩点、§4.7 三个提示模板的格式与兜底。`GDD.md` §3.2/§3.4 小修。
+4. **M1 任务文件**：新增 T-M1-00、T-M1-02..09；修订 T-M1-01（尚未开工）。`docs/ROADMAP.md` M1 表、`docs/STATUS.md` 已同步。
 
-## M0 当前总览
-| 任务 | 状态 | 关键证据/提交 |
-|---|---|---|
-| T-M0-01 r60 实机补测 | 待审查 | 修复 `OwnerCare.quietCompany`（提交 `5fc0b1e`）；实机回礼/心愿/安静陪伴通过；r60.1 已部署 `1799BF7D…`（后由 T-M0-05 覆盖）；证据见 REVIEW 附录 |
-| T-M0-02 LlmSchema | 已完成（审查通过） | 提交 `c095084`；`LlmSchemaCheck` 113 断言 |
-| T-M0-03 FactSheet/FactGuard | 待审查 | 提交 `95c349f`；`FactGuardCheck` 70 断言 |
-| T-M0-04 LlmGateway 核心 | 已完成（审查通过） | 提交 `1eb86c6`；`LlmGatewayCheck` 354 断言；补记协作锁流程偏差 |
-| T-M0-05 TLM 传输与接线 | 已完成（审查通过） | 提交 `bbc1d0d`；部署 `EB3D50FB5D42529451C5C97CC37ACE4E2D2A0250F7AC26869D55035B004DB96D`；实机 ping/AI统计/lifeAI=false 通过 |
-| T-M0-06 评测骨架 | 待审查 | 新增 `llm-eval/`（本会话最后提交，未改代码） |
-
-- 当前源码最新提交：本任务提交（`T-M0-06: llm-eval skeleton with ping`）；工作树干净。
-- 协作锁：本任务正常拿锁/完成；T-M0-04 时段漏拿锁已在 REVIEW 记录；此后各任务/审查均正常。
-- 当前部署：DEV02 `maid_ai_tools-1.8.0.jar` SHA256 `EB3D50FB5D42529451C5C97CC37ACE4E2D2A0250F7AC26869D55035B004DB96D`；r60.1 备份 `...20261217-031848.bak`（`1799BF7D…`），r60 备份 `...20261217-030437.bak`（`9C507A33…`）。游戏已退出；`lifeAI=true` 已恢复；`[llm]` 配置默认 30/20/12。
-- 离线测试：最近一次全量 25 组通过（约 148 源）；T-M0-06 未改 Java，无需重跑构建。
+## 关键设计决定（执行 Agent 需知道）
+- 聊天识别只“旁听”：`RemoteMaidChat.forward` 与 `GuideChatMixin` 在原有拦截未命中后调用 `PromiseIntake.observe`，**不取消**她原本的 AI 回复。
+- 约定的展示文本只由 `PromiseText` 生成；模型只输出结构化字段（parse）或经 FactGuard 校验的一句台词（reflect/propose）。
+- 落空/婉拒/取消不扣任何数值；关系变化只在兑现时、每类别每游戏日一次（`PromiseMemo.markBonded`）。
+- 手账不新增页，约定区块放在“近况”页；不新增网络载荷。
+- 落空测试用 OP 调试指令 `/maidtools promise lapse <名>`（游戏刻无法用 `/time` 快进）。
 
 ## 未完成 / 注意
-- 待高级模型/用户审查：T-M0-01、T-M0-03、T-M0-06（审查通过后移入已完成）。
-- 模型评测实跑：待提供 `DEEPSEEK_API_KEY` 或改用本地/其他 provider 后执行 `promptfoo eval -c llm-eval/ping/promptfooconfig.yaml --no-cache`，结果写入 REVIEW 表。
-- T-M1-01（约定数据模型）仍在待开始，可与 M0 审查并行领取；M1 其余任务（T-M1-02..08）待 M0 审查后由高级模型细化。
-- 测试世界状态承接 T-M0-01：玩家约 `-635.9,70,-1668`，第71天；新春背包面包 3→2、玩家多得面包×1；等待期间新春使用了附魔金苹果；游戏已退出。
+- 代码未改动；部署仍为 `EB3D50FB…`；游戏未运行。
+- T-M1-09 需要用户在终端里提供评测 Key（环境变量），且要确认评测用的模型与游戏站点相同（当前看到为 `deepseek-v4-flash`）。
+- M1 试玩门槛需要用户（及至少 1 名其他试玩者）亲自试玩，执行 Agent 不能代填。
 
-## 下一步（建议）
-1. 高级模型审查 T-M0-01（纯修复+实测）、T-M0-03（纯逻辑）、T-M0-06（配置有效/未评测说明）。
-2. 执行 Agent 可在审查同时领取 **T-M1-01 约定数据模型**（纯逻辑，无依赖）。
-3. 有评测 Key 时补跑 ping 模型评测；随后进入 M1 约定原型（T-M1-01 起）。
+## 下一步
+执行 Agent 按 STATUS 建议顺序领取：T-M1-01 → T-M1-00 → T-M1-02 → T-M1-03 → T-M1-04 …；每个任务完成后移到“待审查”，由高级模型审查。
+
+## 世界状态
+本会话未启动游戏，世界无变化（承接上次：玩家约 -635.9,70,-1668，第 71 天）。

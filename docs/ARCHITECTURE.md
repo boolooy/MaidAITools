@@ -32,7 +32,7 @@
 client ─────────► (网络载荷 record，主包)
 mixin  ─────────► 主包
 主包（现有系统） ─► llm（M0 起新调用方必须经 llm）
-promise（M1） ───► llm、主包的 LifeJournal/Interests/GrowthChanges/OwnerGifts（只读或经已有入口）
+promise（M1） ───► llm、主包 PromiseBridge（§4.5）及已公开的 MaidRegistry、MaidConfig；不得直接引用主包其余类
 llm ────────────► 无（纯 Java + log4j）；TLM/MC/NeoForge 依赖只允许出现在 llm.TlmTransport 与 llm.LlmWiring
 ```
 
@@ -52,7 +52,7 @@ llm ────────────► 无（纯 Java + log4j）；TLM/MC/N
 | 个人日志（事件、珍藏、日记、喜恶、主人关系、变化账本、心愿…） | 女仆实体 `getPersistentData()` | `maid_ai_tools_life_journal`（下称 book）；`book.owner` 为主人 UUID，主人变更则视为新 book | 每女仆×主人 |
 | 同伴关系 | 主世界 `SavedData` `maid_ai_tools_companion_bonds` | 按主人 → 配对键 | 每主人 |
 | 女仆位置登记 | `SavedData` `maid_ai_tools_maid_registry` | | 全局 |
-| **约定（M1）** | book 子键 `promises` | 见 §4.3 | 每女仆×主人 |
+| **约定（M1）** | book 子键 `promises`、`promiseMemo` | 见 §4.3、§4.4 | 每女仆×主人 |
 | LLM 统计 | 内存（不持久化） | | 本次运行 |
 
 ### 3.1 存档版本规则（ADR-0007）
@@ -150,7 +150,8 @@ public enum PromiseCategory { DO_TOGETHER, GO_PLACE, GIVE_ITEM, WAIT_RETURN }
 public enum PromiseState { PROPOSED, ACTIVE, KEPT, LAPSED, DECLINED, CANCELLED }
 public enum PromiseParty { OWNER, MAID }               // 谁发起
 
-/** 条件：type ∈ {weather, time, place, item, return}；value 为对应取值（rain|snow|clear / dawn|dusk|night / 地点索引 / 物品ID / "-"）。 */
+/** 条件：type ∈ {weather, time, place, item, return}；value 为对应取值（rain|snow|clear / dawn|dusk|night / 地点键 / 物品ID / "-"）。
+    地点键 = 她日志 book.sites 中该地点的 time 字段（创建时游戏刻，十进制非负整数）；sites 会轮换，不能用下标。 */
 public record PromiseCondition(String type, String value) {
     public static java.util.Optional<PromiseCondition> parse(String type, String value);  // 非法返回 empty
     public boolean fits(PromiseCategory category);  // DO_TOGETHER↔weather/time，GO_PLACE↔place，GIVE_ITEM↔item，WAIT_RETURN↔return
@@ -170,7 +171,8 @@ public final class PromiseBook {
     public static boolean confirm(net.minecraft.nbt.CompoundTag book, int threadId, long now);
     public static boolean decline(net.minecraft.nbt.CompoundTag book, int threadId, long now);
     public static boolean addProgress(net.minecraft.nbt.CompoundTag book, int threadId, int ticks, long now); // 返回是否达到兑现
-    public static boolean resolve(net.minecraft.nbt.CompoundTag book, int threadId, PromiseState end, long now);
+    public static int threshold(PromiseCategory c);    // DO_TOGETHER 600，WAIT_RETURN 2（离开=1，返回=2），其余 1
+    public static boolean resolve(net.minecraft.nbt.CompoundTag book, int threadId, PromiseState end, long now); // ACTIVE→KEPT/LAPSED/CANCELLED；PROPOSED→CANCELLED
     public static java.util.List<Promise> expire(net.minecraft.nbt.CompoundTag book, long now);     // 返回本次转为 LAPSED/CANCELLED 的
 }
 ```
@@ -178,6 +180,99 @@ public final class PromiseBook {
 （`net.minecraft.nbt.CompoundTag` 在离线测试 classpath 中可用；PromiseBook 是例外允许依赖 NBT 的纯逻辑类。）
 
 存储：`book.promises = {v:1, next:int, active:[...], history:[...]}`；每条 Promise 一个 CompoundTag，字段名与 record 组件同名，枚举存 `name()`。
+
+### 4.4 `promise` 纯逻辑（M1，T-M1-02 实现）
+
+```java
+/** 某一时刻的可核实世界快照，由胶水层每 20 tick 为每位女仆构造一次。 */
+public record PromiseWorld(String weather,      // "rain" | "snow" | "clear"
+                           String timeOfDay,    // "dawn" | "day" | "dusk" | "night"（由 dayTime%24000 计算，见 PromisePredicates.timeOf）
+                           boolean together,    // 主人在线、同维度、相距 ≤10 格、双方存活
+                           double ownerDistance,// 主人到女仆的距离；主人离线/异维度 = Double.POSITIVE_INFINITY
+                           String siteKey) {}   // 主人与女仆都在某个已记地点 8 格内时为该地点键，否则 ""
+
+public final class PromisePredicates {
+    public static String timeOf(long dayTime);   // [22500,24000)∪[0,1000)=dawn；[1000,11500)=day；[11500,13500)=dusk；[13500,22500)=night
+    public static boolean holds(PromiseCondition c, PromiseWorld w);          // weather/time 与快照相等；place 与 siteKey 相等；item、return 恒 false（由事件驱动）
+    /** 本次应累加的进度；只看条件与快照，不看状态与 activeFrom（由 PromiseBook.addProgress 负责）。 */
+    public static int delta(Promise p, PromiseWorld w, int intervalTicks);
+    // DO_TOGETHER：holds && together → intervalTicks，否则 0
+    // GO_PLACE：holds（两人都在该地点 8 格内）→ 1
+    // WAIT_RETURN：progressTicks==0 且 ownerDistance ≥ 64 → 1；progressTicks==1 且 ownerDistance ≤ 8 → 1；否则 0
+    // GIVE_ITEM：恒 0（由赠礼事件 +1）
+}
+
+/** 约定的附属记忆，存 book.promiseMemo = {v:1, ...}；与 book.promises 分开，PromiseBook 不读写它。CompoundTag 即 net.minecraft.nbt.CompoundTag。 */
+public final class PromiseMemo {
+    public enum Echo { RECALL, PROPOSE_AGAIN, KEEPSAKE, QUIET }
+    public record EchoEntry(int threadId, Echo echo, PromiseCategory category, PromiseCondition condition,
+                            long createdAt, long lastUsed, long until) {}
+    public static final int MAX_ECHOES = 8, MAX_KEEPSAKES = 4, MAX_MENTIONS = 6;
+    public static boolean markBonded(CompoundTag book, PromiseCategory c, long day);        // 该类别当天首次返回 true
+    public static void declined(CompoundTag book, PromiseCategory c, long now);              // 冷却到 now+24000
+    public static boolean declineCooling(CompoundTag book, PromiseCategory c, long now);
+    public static boolean markProposed(CompoundTag book, long day);                          // 当天首次主动提议返回 true
+    public static void addEcho(CompoundTag book, int threadId, Echo e, PromiseCategory c, PromiseCondition cond, long now);
+    public static java.util.List<EchoEntry> echoes(CompoundTag book, long now);              // 未过期的
+    public static java.util.Optional<EchoEntry> recallReady(CompoundTag book, PromiseCondition cond, long now);
+    public static void usedRecall(CompoundTag book, int threadId, long now);
+    public static int weight(CompoundTag book, PromiseCategory c, long now);                 // PROPOSE_AGAIN 有效时 2，否则 1
+    public static void lapsed(CompoundTag book, int threadId);                               // 排队等待“下次见面提一次”
+    public static java.util.OptionalInt nextMention(CompoundTag book);
+    public static void mentioned(CompoundTag book, int threadId, long now);                  // 出队，并开启续约窗口 now+1200
+    public static java.util.OptionalInt renewable(CompoundTag book, long now);
+    public static void clearRenew(CompoundTag book);
+}
+```
+
+余韵有效期：RECALL 30 个游戏日（720000 tick），PROPOSE_AGAIN 3 个游戏日，KEEPSAKE 不过期（最多 4 条，超出删最旧的 KEEPSAKE），QUIET 不存。总数超过 8 时先删最旧的非 KEEPSAKE。`v>1` 只读保护规则同 PromiseBook。
+
+### 4.5 `com.miao.maidtools.PromiseBridge`（M1，T-M1-04 实现；promise 访问主包的唯一入口）
+
+```java
+public final class PromiseBridge {
+    public static CompoundTag book(EntityMaid m, boolean create);            // LifeJournal.root
+    public static long day(EntityMaid m);                                    // dayTime / 24000，与个人日志一致
+    public static void journal(EntityMaid m, String kind, String detail);    // LifeJournal.owner
+    public static void bond(EntityMaid m, String cause);                     // Interests.bond(book, cause, gameTime)
+    public static void change(EntityMaid m, String domain, String subject, String change, String reason, String tone); // GrowthChanges.record
+    public static boolean bubble(EntityMaid m, String text);                 // 静默时返回 false；否则 LifeEvents.bubble
+    public static java.util.List<EntityMaid> ownedLoaded(ServerPlayer p);   // RemoteMaidChat.ownedMaids
+    public static EntityMaid unique(java.util.List<EntityMaid> owned, String name); // VoiceOrders.unique；不唯一返回 null
+    public static java.util.List<CompoundTag> sites(EntityMaid m);           // book.sites 的副本
+    public static java.util.Optional<String> wishItem(EntityMaid m);         // 有效物品心愿的物品 ID
+    public static String persona(EntityMaid m, int maxCodePoints);           // TLM 角色设定，ContextLimit 截断；无则女仆名
+    public static boolean calmNear(EntityMaid m, ServerPlayer p, double maxDistance); // 空闲、不忙、可见、无气泡、同维度、在地面
+    public static java.util.Set<String> watchlist(ServerPlayer p, EntityMaid m);     // 同主人已加载女仆名 + 她记得的宠物名
+    public static java.util.List<String> recentMemories(EntityMaid m, int max);      // 最近事件与珍藏的 LifeJournal.describeEvent 文本（新→旧，去重）
+    public static boolean gesture(EntityMaid m, ServerPlayer p, String action);      // MaidActionManager.chosen，例如 "摇尾巴"
+    public static String itemName(String itemId);                            // 显示名；未知返回 ""
+    public static java.util.Optional<String> itemIdByName(String displayName);       // 显示名精确匹配（首次调用建缓存）
+}
+```
+
+### 4.6 `promise` 包的类分工（M1）
+
+| 类 | 性质 | 任务 |
+|---|---|---|
+| `PromiseCategory/State/Party/Condition`、`Promise`、`PromiseBook` | 纯逻辑 + NBT | T-M1-01 |
+| `PromiseWorld`、`PromisePredicates`、`PromiseMemo` | 纯逻辑 + NBT | T-M1-02 |
+| `PromiseText`（程序生成的展示文本）、`PromiseIntent`（关键词预筛、原话清理、解析结果映射）、`PromisePrompts`（全部模板） | 纯逻辑 | T-M1-03（`PromisePrompts` 在 T-M1-06/07 各增一个模板） |
+| 主包 `PromiseBridge`；`PromiseSense`（世界快照）、`PromiseIntake`（聊天观察→LLM 解析→待确认）、`PromiseCommands`（`---约定…`） | 胶水 | T-M1-04 |
+| `PromiseLoop`（每 20 tick 兑现/过期/落空提及/续约、赠礼事件、调试指令） | 胶水 | T-M1-05 |
+| `PromiseReflect`（兑现后解读、余韵执行、RECALL 提起） | 胶水 | T-M1-06 |
+| `PromiseCandidates`（纯，候选生成）、`PromiseProposer`（胶水） | 混合 | T-M1-07 |
+| 手账近况页约定区块、帮助与补全收尾 | 胶水 | T-M1-08 |
+
+主包挂钩点（每处只加一行调用，逻辑都在 promise 包）：`RemoteMaidChat.handleCommand`（`---约定`）、`RemoteMaidChat.forward` 与 `mixin/GuideChatMixin`（观察原话，**不取消**原聊天）、`OwnerGifts.give`（赠礼成功后）、`MaidAiToolsMod`（tick 与停服 reset）、`Interests.bond`（新增原因 `约定兑现`：信任+2、亲近+1）、`LifeJournal.describe`（新增 `约定兑现/约定落空/约定信物` 的描述）、`MemoryWheel.preserve`（`约定兑现` 72、`约定信物` 80）、`GrowthHandbook.build`（近况页约定区块）。
+
+### 4.7 约定提示模板（`PromisePrompts`，模板文本即评测文本）
+
+| 模板 | 优先级 | 输出格式（LlmSchema） | 校验与兜底 |
+|---|---|---|---|
+| `promise.parse.v1` | P0 | `category\|cond\|days\|confidence`：category ∈ DO_TOGETHER/GO_PLACE/GIVE_ITEM/WAIT_RETURN/NONE；cond text(12)；days number(1,7)；confidence number(0,1) | 不产生展示文本；由程序把 cond 映射为 `PromiseCondition`（地点 pN→地点键，物品名→ID），映射失败或置信度 <0.7 视为不提议；兜底：什么都不做 |
+| `promise.reflect.v1` | P1 | `line\|echo\|ref`：line text(40)；echo ∈ RECALL/PROPOSE_AGAIN/KEEPSAKE/QUIET；ref | FactGuard（textFields=line，refFields=ref）；非赠物约定的 KEEPSAKE 改为 QUIET；兜底：本地台词 + GIVE_ITEM→KEEPSAKE、其他→QUIET |
+| `promise.propose.v1` | P2 | `pick\|line`：pick ∈ c1..c4/NONE；line text(40) | FactGuard（textFields=line）；兜底：本次不提议 |
 
 ---
 
@@ -196,7 +291,7 @@ public final class PromiseBook {
 ## 6. 网络同步
 
 - 现有载荷：`FarmPreview`、`MotionSignal`、`VoiceRequest`、`HandbookOpen`（S→C 手账快照）、`HandbookRequest`（C→S 刷新/切换）。
-- M1 不新增载荷：约定在手账中的展示通过 `GrowthHandbook.build` 的服务端投影扩展。
+- M1 不新增载荷：约定在手账中的展示通过 `GrowthHandbook.build` 的服务端投影扩展（放在“近况”页的区块中，不新增第 8 页，客户端不改）。
 - 新载荷必须：版本号 "1"、大小有上限、服务端重新校验所有权。
 
 ---

@@ -46,6 +46,18 @@
 - 备注（非阻塞）：token 上限在传输层异步失败，ping 时表现为“模型未返回有效结果”而非“未发送”；P0 超时/错误路径暂只有离线覆盖，实机未触发；帮助说明放在“管理”分类并注明无需 OP。可接受。
 - 结论：接受，移入已完成；T-M0-06 依赖解除。
 
+### 高级模型独立复核与 M0 关闭（2026-12-17）
+
+> 上面 T-M0-02/04/05 的“通过”由执行 Agent 在同一会话内按清单自审。本节为高级模型的独立复核，作为 M0 的正式审查结论。
+
+- 复核方法：`git log`（每任务一个提交，9149b0d..d8c0840）；`build.ps1` 重新构建成功；`check-offline.ps1` 重新运行 **25 组全部通过**（含 `LlmSchema 113`、`LlmGateway 354`、`FactGuard 70` 断言）；逐个阅读 `OwnerCare` 修复 diff、`FactSheet`/`FactGuard`/`TlmTransport` 源码与 `llm-eval/` 配置；`javap` 核对 TLM `LLMCallback(manager, messages, boolean)` 第三参数为“不显示等待气泡”、子类覆盖 `onSuccess/onFailure/onFunctionCall` 不写入 TLM 聊天历史；查看截图 `T-M0-01-quiet-scroll.png`（变化页“安静陪伴 亲近+1、默契+1”属实）。
+- **T-M0-01 — 通过。** 三项实机证据可核对。修复（`5fc0b1e`）只改 `OwnerCare.quietCompany`：短暂不合格暂停累计，超过 1200 tick 才清零；调用频率 40 tick 与固定 +40 步长一致；`quietUntil` 冷却保证每游戏日一次。遗留：跨日不重复未实机复验；心愿气泡瞬间未截到（以账本记录为证）；该修复依赖实体，无离线测试（任务允许范围内无法加 Check）。均可接受。
+- **T-M0-03 — 通过，附 2 个后续缺陷（不阻塞 M0，必须在 T-M1-05 前修复，见 T-M1-00）。** 行为 1–11、边界 1–3 有对应断言。R-005：Java `\d` 默认只匹配 ASCII，模型输出全角数字“２５块”不会被检查。R-006：较长白名单名覆盖较短观察词时，只要文本**任意位置**出现长名，独立出现的短名也被放过（例：白名单仅“新春酒狐”，文本“新春酒狐和新春”通过）。
+- **T-M0-06 — 通过（配置层面）。** 提示与 `MaidToolsCommand` 逐字一致；断言模拟 `LlmSchema` ping 规则；`promptfoo validate config` 通过；未实跑如实记录。R-007：示例 provider 为 `deepseek-chat`，游戏内站点实际为 `deepseek-v4-flash`，实跑时必须改为与游戏相同的模型；M1 门槛（T-M1-08）前必须完成一次真实评测。
+- **T-M0-02/04/05 — 复核维持通过。** `TlmTransport` 检查顺序、回主线程、停服丢弃、`needAddTools=false` 正确；`llm` 包依赖边界 grep 无违规。
+- **M0 退出条件**（ROADMAP）：全部任务审查通过 ✔；`llm ping` 实机成功 ✔；离线测试全部通过 ✔。**M0 关闭，进入 M1。**
+- 流程意见：执行 Agent 不应自行把任务移入“已完成”（AGENTS §8.3）；本次因依赖链需要而发生，已由本节补正，今后照规则执行。
+
 ### 证据附录
 
 T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程未切世界；截图位于 `%LOCALAPPDATA%\Temp\opencode\`）：
@@ -65,6 +77,16 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 
 - `ping` 配置已通过本地 `promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml`（promptfoo 0.127.0）：`Configuration is valid.`。运行方法见 `llm-eval/README.md`；有评测 Key 后运行并把实际结果替换上表“未评测”。
 
+## M1 审查
+
+（尚无。M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
+
+### 模型评测
+
+| 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 召回/误判 | 模型 | 日期 |
+|---|---|---|---|---|---|---|---|
+|  |  |  |  |  |  |  |  |
+
 ## 问题清单
 
 | 编号 | 发现于 | 描述 | 严重度 | 状态 |
@@ -72,4 +94,8 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | R-001 | 调查 | 既有 LLM 调用未走网关（TD-2） | 中 | 计划于 M2 前 |
 | R-002 | 调查 | TLM JAR 补丁内容未复查（TD-3） | 中 | 发布前 |
 | R-003 | 调查 | 未做多人/专用服务器测试（TD-4） | 中 | 发布前 |
-| R-004 | r60 | 回礼递交、主动心愿、安静陪伴无实机成功证据 | 中 | T-M0-01 |
+| R-004 | r60 | 回礼递交、主动心愿、安静陪伴无实机成功证据 | 中 | 已解决（T-M0-01） |
+| R-005 | M0 审查 | `FactGuard`/`FactSheet` 只识别 ASCII 数字，全角数字绕过检查 | 中 | T-M1-00 |
+| R-006 | M0 审查 | `FactGuard` 长名覆盖短名时未按出现位置判断，独立短名被放过 | 中 | T-M1-00 |
+| R-007 | M0 审查 | 评测配置模型与游戏站点不一致，且尚未实跑 | 中 | T-M1-08 前 |
+| R-008 | M0 审查 | 安静陪伴“同游戏日不重复”未跨日实机复验 | 低 | T-M1-08 实机时顺带 |
