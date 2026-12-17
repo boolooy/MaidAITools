@@ -103,6 +103,38 @@ public class PromiseMemoCheck {
         ok(PromiseMemo.markOffer(legacy, 70, 1000) && PromiseMemo.offerCount(legacy, 70) == 2, "legacy day can still receive a second offer");
         ok(PromiseMemo.markProposed(legacy, 71) && PromiseMemo.offerCount(legacy, 71) == 0, "proposedDay keeps its old write behavior but no longer limits offers");
 
+        // ---- 6c. cumulative kept / return gift / warmth counters ----
+        var rewardBook = new CompoundTag();
+        ok(PromiseMemo.keptTotal(rewardBook) == 0 && PromiseMemo.giftsToday(rewardBook, 70) == 0
+                && !PromiseMemo.buffUsedToday(rewardBook, 70), "fresh reward counters default to zero");
+        ok(PromiseMemo.addKept(rewardBook) == 1 && PromiseMemo.addKept(rewardBook) == 2 && PromiseMemo.keptTotal(rewardBook) == 2,
+                "addKept increments and returns the cumulative total");
+        ok(PromiseMemo.giftsToday(rewardBook, 70) == 0 && PromiseMemo.markGift(rewardBook, 70)
+                && PromiseMemo.giftsToday(rewardBook, 70) == 1, "markGift records the first gift of the day");
+        ok(PromiseMemo.markGift(rewardBook, 70) && PromiseMemo.giftsToday(rewardBook, 70) == 2, "second gift same day counted");
+        ok(PromiseMemo.giftsToday(rewardBook, 71) == 0 && PromiseMemo.markGift(rewardBook, 71)
+                && PromiseMemo.giftsToday(rewardBook, 70) == 0 && PromiseMemo.giftsToday(rewardBook, 71) == 1,
+                "new day resets the gift counter");
+        ok(!PromiseMemo.buffUsedToday(rewardBook, 0) && PromiseMemo.markBuff(rewardBook, 0)
+                && PromiseMemo.buffUsedToday(rewardBook, 0), "warmth can be marked on day 0 without colliding with legacy default");
+        ok(!PromiseMemo.markBuff(rewardBook, 0), "second markBuff on the same day returns false");
+        ok(PromiseMemo.markBuff(rewardBook, 71) && PromiseMemo.buffUsedToday(rewardBook, 71)
+                && !PromiseMemo.buffUsedToday(rewardBook, 0) && !PromiseMemo.buffUsedToday(rewardBook, 72),
+                "day rollover moves the warmth marker");
+        ok(PromiseMemo.keptTotal(null) == 0 && PromiseMemo.addKept(null) == 0 && PromiseMemo.giftsToday(null, 0) == 0
+                && !PromiseMemo.markGift(null, 0) && !PromiseMemo.buffUsedToday(null, 0) && !PromiseMemo.markBuff(null, 0),
+                "reward counter methods are null safe");
+        var rewardLegacy = new CompoundTag();
+        var rewardLegacyRoot = new CompoundTag();
+        rewardLegacyRoot.putInt("v", 1);
+        rewardLegacy.put("promiseMemo", rewardLegacyRoot);
+        ok(PromiseMemo.keptTotal(rewardLegacy) == 0 && PromiseMemo.giftsToday(rewardLegacy, 0) == 0
+                && PromiseMemo.giftsToday(rewardLegacy, 70) == 0 && !PromiseMemo.buffUsedToday(rewardLegacy, 0),
+                "old saves without reward fields read as zero / unused");
+        ok(PromiseMemo.markGift(rewardLegacy, 0) && PromiseMemo.giftsToday(rewardLegacy, 0) == 1
+                && PromiseMemo.markBuff(rewardLegacy, 0) && PromiseMemo.buffUsedToday(rewardLegacy, 0),
+                "old saves can still record gifts and warmth on day 0");
+
         // ---- 7. addEcho types, durations, dedupe ----
         var echo = new CompoundTag();
         long now = 10000;
@@ -220,6 +252,22 @@ public class PromiseMemoCheck {
         ok(!PromiseMemo.markOffer(future, 72, 1000), "v>1 markOffer returns false");
         PromiseMemo.refundOffer(future, 71);
         ok(PromiseMemo.offerCount(future, 72) == 0 && future.getCompound("promiseMemo").toString().equals(before) && future.getCompound("promiseMemo").getInt("v") == 2, "v>1 every write leaves tag untouched");
+        var futureRewards = new CompoundTag();
+        var fr = new CompoundTag();
+        fr.putInt("v", 2);
+        fr.putInt("keptTotal", 5);
+        fr.putLong("giftDay", 70);
+        fr.putInt("giftCount", 1);
+        fr.putLong("buffDay", 70);
+        futureRewards.put("promiseMemo", fr);
+        String beforeRewards = futureRewards.getCompound("promiseMemo").toString();
+        ok(PromiseMemo.keptTotal(futureRewards) == 5 && PromiseMemo.giftsToday(futureRewards, 70) == 1
+                && PromiseMemo.buffUsedToday(futureRewards, 70) && !PromiseMemo.buffUsedToday(futureRewards, 71),
+                "v>1 reward counters are still readable");
+        ok(PromiseMemo.addKept(futureRewards) == 5 && !PromiseMemo.markGift(futureRewards, 71)
+                && !PromiseMemo.markBuff(futureRewards, 71), "v>1 reward writes return false / unchanged total");
+        ok(futureRewards.getCompound("promiseMemo").toString().equals(beforeRewards)
+                && futureRewards.getCompound("promiseMemo").getInt("keptTotal") == 5, "v>1 reward writes leave tag untouched");
 
         // ---- edge 1: clock rollback and negative times ----
         var back = new CompoundTag();
@@ -248,11 +296,17 @@ public class PromiseMemoCheck {
         PromiseMemo.usedRecall(trip, 3, 7100);
         PromiseMemo.markOffer(trip, 72, 50000);
         PromiseMemo.markOffer(trip, 72, 56000);
+        PromiseMemo.addKept(trip);
+        PromiseMemo.addKept(trip);
+        PromiseMemo.markGift(trip, 72);
+        PromiseMemo.markBuff(trip, 72);
         var copy = roundTrip(trip);
         ok(copy.getCompound("promiseMemo").toString().equals(trip.getCompound("promiseMemo").toString()), "NBT round trip preserves promiseMemo tag");
         ok(PromiseMemo.echoes(copy, 7200).equals(PromiseMemo.echoes(trip, 7200)), "echoes equal after round trip");
         ok(PromiseMemo.declineCooling(copy, PromiseCategory.WAIT_RETURN, 7200) && !PromiseMemo.markProposed(copy, 71) && PromiseMemo.nextMention(copy).orElse(-1) == 5 && PromiseMemo.renewable(copy, 7201).orElse(-1) == 2 && PromiseMemo.weight(copy, PromiseCategory.GO_PLACE, 7200) == 2, "cooldown, quota, queue, renewal and weight survive round trip");
         ok(PromiseMemo.offerCount(copy, 72) == 2 && !PromiseMemo.offerAllowed(copy, 72, 61999, 3) && !PromiseMemo.offerAllowed(copy, 72, 62000, 2) && PromiseMemo.offerAllowed(copy, 72, 62000, 3), "offer quota and 6000 gap survive round trip");
+        ok(PromiseMemo.keptTotal(copy) == 2 && PromiseMemo.giftsToday(copy, 72) == 1 && PromiseMemo.buffUsedToday(copy, 72)
+                && !PromiseMemo.buffUsedToday(copy, 73), "keptTotal, gift and warmth counters survive round trip");
 
         // ---- performance: 1000 delta + recallReady calls ----
         var perfBook = new CompoundTag();

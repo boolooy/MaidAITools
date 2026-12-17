@@ -83,7 +83,10 @@ public final class PromiseContext {
                 shown++;
             }
         }
-        if (items.isEmpty()) {
+        int keptTotal = book == null ? 0 : PromiseMemo.keptTotal(book);
+        String title = PromiseRewards.titleFor(keptTotal);
+        String titleLine = title.isEmpty() ? "" : "我们已经一起完成了" + keptTotal + "个约定（称号：" + title + "）";
+        if (items.isEmpty() && titleLine.isEmpty()) {
             if (!ritualText.isEmpty()) return ritualText;
             return likelyPromise ? HINT : "";
         }
@@ -93,12 +96,19 @@ public final class PromiseContext {
         if (used > 0 && used + headerLen > MAX_CODE_POINTS) return ritualText;
         out.append(HEADER);
         used += headerLen;
+        boolean appended = false;
         for (int i = 0; i < items.size(); i++) {
-            String item = (i == 0 ? "" : "；") + clean(items.get(i));
+            String item = (appended ? "；" : "") + clean(items.get(i));
             int len = item.codePointCount(0, item.length());
             if (used + len > MAX_CODE_POINTS) break;
             out.append(item);
             used += len;
+            appended = true;
+        }
+        if (!titleLine.isEmpty()) {
+            String item = (appended ? "；" : "") + clean(titleLine);
+            int len = item.codePointCount(0, item.length());
+            if (used + len <= MAX_CODE_POINTS) out.append(item);
         }
         return out.toString();
     }

@@ -2,16 +2,14 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-18（T-M1-13 更多主动约定完成，待审查；T-M1-14 接着执行）
+- 更新：2026-12-18（T-M1-13、T-M1-14 完成，待审查）
 - 当前里程碑：**M1 约定原型**
-- 已部署版本：r60.1 + T-M0-05 + T-M1-04..08/10/11/12/12a/13，SHA256 `42467B5F4FFF2748BE5FCBC1128D719A1EAD80D531A7E192F62DF23BE50285E2`
+- 已部署版本：r60.1 + T-M0-05 + T-M1-04..08/10/11/12/12a/13/14，SHA256 `D52CBB43DC623446ECB693428371FFDE08044E41E16AFB9AAE4F91BB3B856172`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
 
 ## 待开始（可领取）
 
-| 任务 | 依赖 | 备注 |
-|---|---|---|
-| T-M1-14 兑现奖励 | T-M1-12a | 执行者 deepseek-v4.1-flash；T-M1-13 已提交，可开始（两者都改 PromiseMemo） |
+（无）
 
 ## 等待依赖
 
@@ -28,6 +26,7 @@
 | 任务 | 执行者提交说明 |
 |---|---|
 | T-M1-13 更多主动约定 | `PromiseMemo` 在 `promiseMemo` 内新增可选字段 `offerDay/offerCount/offerLast`（`VERSION` 不变；旧档 `proposedDay==今天` 视为当天 1 次；只读档不写/返回 false）；`MaidConfig` 新增 `promiseOffersPerDay`（默认 2，范围 0–4，注释注明 0 关闭）；`PromiseProposer` 改为 `offerAllowed → 构造候选 → markOffer → submit`，gateway 回调 fallback 与 `submit=false` 调用 `refundOffer`，NONE/FactGuard 失败不退；第二次不受 `dailyOffset` 只受 6000 tick 间隔；每主人同一轮已提交则跳过其余女仆；`PromiseCandidates` 新增 `now` 字段与此刻候选（刚下雨/刚下雪 1200 tick 窗口、黄昏 11500–12500、天将亮 22000–23000，权重×3、now 优先排序，描述“现在…（1天内）”），原晴天 rain 候选保留；新增嘴馋候选（`PromiseBridge.cravedFood` 从 `interests` 取 `食物:` value≥30 且 `DataComponents.FOOD`、排除心愿，label 中文名，描述“主人带一份X给我（3天内）”）；此刻约定 1 天期限、`conditionTrueNow=false`，`PromiseProposer` 内存表记录 `maidUUID:threadId`，`PromiseLoop.scanInvite` 对此刻约定跳过 2400 tick 冷却并在确认后下次扫描立即 `ritualStart(INVITE)`，确认时条件已消失则清除标记按普通 1 天约定处理；邀请行追加“（现在答应，她就过来一起看）”；`MaidHelp` 补充说明。`PromiseMemoCheck` 88 断言（新增名额计数/换日清零/6000 间隔/退还/旧档/只读）、`PromiseCandidateCheck` 110 断言（新增天气窗口/此刻四窗口与边界/优先与×3/嘴馋纯函数去重与阈值/now 字段），离线 34 组通过。评测 `promise.propose` 新增 4 条至 16 条（此刻看雨+心愿、此刻日落+地点、嘴馋+此刻看雪、只有嘴馋），断言不改；`promise.propose`、`promise.moment` YAML 与 `metrics.py` 施压正则 `别走`→`别走(?!神)`；两种配置 validate 通过、4 条新增提示逐字一致、echo 正例 17/17（16 用例+别走神放行）反例 8/8。部署 `42467B5F…`；未实机（任务由审查方实机验收）。 |
+| T-M1-14 兑现奖励 | 新增纯逻辑 `promise/PromiseRewards`（回礼表/确定性 seed/黑名单改发曲奇/经验 10/15/8/5/每日回礼上限 2/余温每日一次/3·7·15 里程碑称号/titleFor/extraRitualActions）与 `PromiseRewardGiver`（聊天 `[女仆名] 把<物品名>×N塞给了你。`、`ritualBubble` 本地台词 3 句、经验、主人 600 tick 再生 + 2400 tick 幸运（I 级/showIcon）、女仆 transient 移速修饰符 `maid_ai_tools:promise_warmth` +10% ADD_MULTIPLIED_BASE 24000 tick、账本回礼/里程碑、里程碑聊天；登录事件清理内存余温并移除残留修饰符；Giver 用 `@EventBusSubscriber` 每 tick 到期移除）；`PromiseMemo` 在 `promiseMemo` 内新增可选字段 `keptTotal/giftDay/giftCount/buffDay`（VERSION 不变、旧档默认 0、只读档不写）及 `keptTotal/addKept/giftsToday/markGift/buffUsedToday/markBuff`（day 0 用独立哨兵避免与旧档默认 0 冲突）；`PromiseLoop.kept` 末尾只调用一次 `PromiseBridge.reward`；`MaidConfig` 新增 `promiseRewards`（默认 true），关闭/主人离线或死亡只累计 `keptTotal`；`PromiseHandbook` 在最近约定前新增“约定称号”块（≥1 次显示，3/7/15 显示称号）；`PromiseContext` 末尾最低优先级追加“我们已经一起完成了N个约定（称号：title）”（260 码点放不下则省略）；`PromiseMoment` 在 keptTotal≥7 时动作清单追加 `CURTSY（屈膝礼）`（不改提示正文，Runner 传入 keptTotal 并补 `CURTSY -> MaidMotion.CURTSY`）；`MaidHelp` 补充奖励说明。`PromiseRewardCheck` 192 断言、`PromiseMemoCheck` 103、`PromiseHandbookCheck` 64、`PromiseReplyCheck` 128、`PromiseMomentCheck` 211；离线 35 组全部通过。部署 `D52CBB43DC623446ECB693428371FFDE08044E41E16AFB9AAE4F91BB3B856172`；未实机（任务由审查方实机验收）。 |
 
 ## 已完成
 
@@ -63,5 +62,5 @@
 
 ## 建议领取顺序
 
-T-M1-13 待审查；T-M1-14 → T-M1-15（第二轮试玩）。
+T-M1-13、T-M1-14 待审查；T-M1-15（第二轮试玩）。
 T-M1-04 起每个任务都需要占用游戏实机测试（DEV02/MAIDTEST），部署前确认游戏已退出。

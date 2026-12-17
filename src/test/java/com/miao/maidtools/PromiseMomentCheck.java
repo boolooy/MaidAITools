@@ -83,6 +83,20 @@ public class PromiseMomentCheck {
         ok(PromiseMoment.allowedActions("unknown").equals(List.of("QUIET")), "unknown condition falls back to QUIET only");
         ok(PromiseMoment.actionLabel("POINT").equals("指一指") && PromiseMoment.actionLabel("LOOK_OWNER").equals("看向主人"), "action labels");
         ok(PromiseMoment.actionLabel("NOPE").isEmpty(), "unknown action label empty");
+        ok(PromiseMoment.actionLabel("CURTSY").equals("屈膝礼"), "CURTSY label is 屈膝礼");
+        ok(!PromiseMoment.allowedActions("dawn", 6).contains("CURTSY")
+                && PromiseMoment.allowedActions("dawn", 7).contains("CURTSY")
+                && PromiseMoment.allowedActions("rain", 7).contains("CURTSY"), "CURTSY joins whitelists at keptTotal>=7");
+        String richPrompt = PromiseMoment.momentV1("新春酒狐", persona, facts, "dawn", 7);
+        ok(richPrompt.contains("动作只能从这里选：POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）、CURTSY（屈膝礼）\n"),
+                "keptTotal>=7 prompt appends CURTSY to the action list only: " + richPrompt);
+        ok(richPrompt.contains("任务：你正和主人一起完成约定。为接下来的三个时刻各选一个动作并说一句不超过30字的话。只输出一行：a1|l1|a2|l2|a3|l3\n")
+                && richPrompt.endsWith("三句话要连贯、符合你的性格，不要重复；只能提到上面事实里出现的人、物和数字，不要编造。"),
+                "prompt body template unchanged with CURTSY");
+        var curtsyLow = PromiseMoment.parseOutput("CURTSY|行个礼|WAG|摇摇尾巴|NOD|点点头", "dawn").orElseThrow();
+        ok(curtsyLow.get("a1").equals("QUIET"), "CURTSY becomes QUIET below keptTotal 7");
+        var curtsyHigh = PromiseMoment.parseOutput("CURTSY|行个礼|WAG|摇摇尾巴|NOD|点点头", "dawn", 7).orElseThrow();
+        ok(curtsyHigh.get("a1").equals("CURTSY") && curtsyHigh.get("l1").equals("行个礼"), "CURTSY stays allowed at keptTotal>=7");
 
         // ---- 4. strict parsing ----
         String strictRaw = "POINT|看，太阳要出来了！|WAG|天一点点亮起来了呢。|LOOK_OWNER|能和主人一起看到，真好。";

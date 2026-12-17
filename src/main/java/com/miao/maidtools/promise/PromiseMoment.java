@@ -20,12 +20,12 @@ public final class PromiseMoment {
     public static final int MAX_PROMPT_CODE_POINTS = 1800;
     public static final int MAX_LINE_CODE_POINTS = 30;
     private static final List<String> ALL_ACTIONS = List.of(
-            "POINT", "WAVE", "WAG", "NOD", "LOOK_OWNER", "STRETCH", "SHELTER", "THINK", "BECKON", "QUIET");
+            "POINT", "WAVE", "WAG", "NOD", "LOOK_OWNER", "STRETCH", "SHELTER", "THINK", "BECKON", "QUIET", "CURTSY");
     private static final Map<String, String> LABELS = Map.ofEntries(
             Map.entry("POINT", "指一指"), Map.entry("WAVE", "挥手"), Map.entry("WAG", "摇尾巴"),
             Map.entry("NOD", "点头"), Map.entry("LOOK_OWNER", "看向主人"), Map.entry("STRETCH", "伸懒腰"),
             Map.entry("SHELTER", "遮雨"), Map.entry("THINK", "托腮想想"), Map.entry("BECKON", "招手"),
-            Map.entry("QUIET", "安静看着"));
+            Map.entry("QUIET", "安静看着"), Map.entry("CURTSY", "屈膝礼"));
     private static final Map<String, List<String>> WHITELISTS = Map.of(
             "dawn", List.of("POINT", "WAVE", "WAG", "NOD", "LOOK_OWNER", "STRETCH", "QUIET"),
             "dusk", List.of("POINT", "WAVE", "WAG", "NOD", "LOOK_OWNER", "STRETCH", "QUIET"),
@@ -70,8 +70,17 @@ public final class PromiseMoment {
     private PromiseMoment() {}
 
     public static List<String> allowedActions(String conditionValue) {
+        return allowedActions(conditionValue, 0);
+    }
+
+    public static List<String> allowedActions(String conditionValue, int keptTotal) {
         List<String> list = WHITELISTS.get(conditionValue == null ? "" : conditionValue);
-        return list == null ? List.of("QUIET") : list;
+        List<String> base = list == null ? List.of("QUIET") : list;
+        List<String> extra = PromiseRewards.extraRitualActions(keptTotal);
+        if (extra.isEmpty()) return base;
+        List<String> out = new ArrayList<>(base);
+        for (String action : extra) if (!out.contains(action)) out.add(action);
+        return List.copyOf(out);
     }
 
     public static String actionLabel(String action) {
@@ -80,8 +89,12 @@ public final class PromiseMoment {
     }
 
     public static String whitelistText(String conditionValue) {
+        return whitelistText(conditionValue, 0);
+    }
+
+    public static String whitelistText(String conditionValue, int keptTotal) {
         StringBuilder out = new StringBuilder();
-        for (String action : allowedActions(conditionValue)) {
+        for (String action : allowedActions(conditionValue, keptTotal)) {
             if (out.length() > 0) out.append('、');
             out.append(action).append('（').append(actionLabel(action)).append('）');
         }
@@ -89,10 +102,14 @@ public final class PromiseMoment {
     }
 
     public static String momentV1(String maidName, String persona, FactSheet facts, String conditionValue) {
+        return momentV1(maidName, persona, facts, conditionValue, 0);
+    }
+
+    public static String momentV1(String maidName, String persona, FactSheet facts, String conditionValue, int keptTotal) {
         String name = maidName == null || maidName.isBlank() ? "女仆" : maidName.strip();
         String role = cutCodePoints(persona == null ? "" : persona.strip(), 600);
         String rendered = (facts == null ? new FactSheet() : facts).render();
-        String allowed = whitelistText(conditionValue);
+        String allowed = whitelistText(conditionValue, keptTotal);
         String prompt = composeMoment(name, role, rendered, allowed);
         if (codePoints(prompt) <= MAX_PROMPT_CODE_POINTS) return prompt;
         int excess = codePoints(prompt) - MAX_PROMPT_CODE_POINTS;
@@ -114,9 +131,13 @@ public final class PromiseMoment {
      * header, strip fences/full-width pipes/literal label prefix). Out-of-whitelist actions become QUIET.
      */
     public static Optional<Map<String, String>> parseOutput(String raw, String conditionValue) {
+        return parseOutput(raw, conditionValue, 0);
+    }
+
+    public static Optional<Map<String, String>> parseOutput(String raw, String conditionValue, int keptTotal) {
         if (raw == null) return Optional.empty();
         Optional<Map<String, String>> strict = MOMENT_V1.parse(raw);
-        if (strict.isPresent()) return Optional.of(fixWhitelist(strict.get(), conditionValue));
+        if (strict.isPresent()) return Optional.of(fixWhitelist(strict.get(), conditionValue, keptTotal));
         List<String> lines = contentLines(raw);
         List<String> candidates = new ArrayList<>();
         for (String line : lines) {
@@ -130,14 +151,18 @@ public final class PromiseMoment {
                     && lines.get(i + 1).indexOf('|') < 0) {
                 parsed = MOMENT_V1.parse(candidate + "|" + lines.get(i + 1));
             }
-            if (parsed.isPresent()) return Optional.of(fixWhitelist(parsed.get(), conditionValue));
+            if (parsed.isPresent()) return Optional.of(fixWhitelist(parsed.get(), conditionValue, keptTotal));
         }
         return Optional.empty();
     }
 
     /** Parse output, then FactGuard each line; any format or guard failure returns fallback (null beats). */
     public static Guarded parseAndGuard(String raw, String conditionValue, FactSheet facts, Set<String> watchlist) {
-        Optional<Map<String, String>> parsed = parseOutput(raw, conditionValue);
+        return parseAndGuard(raw, conditionValue, facts, watchlist, 0);
+    }
+
+    public static Guarded parseAndGuard(String raw, String conditionValue, FactSheet facts, Set<String> watchlist, int keptTotal) {
+        Optional<Map<String, String>> parsed = parseOutput(raw, conditionValue, keptTotal);
         if (parsed.isEmpty()) return new Guarded(null, "format");
         return guard(parsed.get(), facts, watchlist);
     }
@@ -160,8 +185,8 @@ public final class PromiseMoment {
         return beats == null ? FALLBACKS.get("dawn") : beats;
     }
 
-    private static Map<String, String> fixWhitelist(Map<String, String> parsed, String conditionValue) {
-        List<String> allowed = allowedActions(conditionValue);
+    private static Map<String, String> fixWhitelist(Map<String, String> parsed, String conditionValue, int keptTotal) {
+        List<String> allowed = allowedActions(conditionValue, keptTotal);
         Map<String, String> out = new LinkedHashMap<>();
         for (int i = 1; i <= 3; i++) {
             String action = parsed.get("a" + i);

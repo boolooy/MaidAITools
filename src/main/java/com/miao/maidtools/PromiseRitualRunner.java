@@ -10,6 +10,7 @@ import com.miao.maidtools.promise.PromiseBook;
 import com.miao.maidtools.promise.PromiseCategory;
 import com.miao.maidtools.promise.PromiseCondition;
 import com.miao.maidtools.promise.PromiseLoop;
+import com.miao.maidtools.promise.PromiseMemo;
 import com.miao.maidtools.promise.PromiseMoment;
 import com.miao.maidtools.promise.PromisePredicates;
 import com.miao.maidtools.promise.PromiseRitual;
@@ -297,12 +298,14 @@ public final class PromiseRitualRunner {
         facts.allowName(maidName);
         facts.allowName("主人");
         for (String name : watchlist) facts.allowName(name);
-        String prompt = PromiseMoment.momentV1(maidName, persona, facts, session.conditionValue);
+        CompoundTag momentBook = PromiseBridge.book(maid, false);
+        int keptTotal = momentBook == null ? 0 : PromiseMemo.keptTotal(momentBook);
+        String prompt = PromiseMoment.momentV1(maidName, persona, facts, session.conditionValue, keptTotal);
         int timeout = Math.max(20, MaidConfig.LLM_TIMEOUT_SECONDS.get() * 20);
         var call = new LlmCall(session.maidId, session.ownerId, "promise.moment", LlmPriority.P1_REACTION, prompt, timeout);
         final FactSheet sheet = facts;
         final Set<String> watch = watchlist;
-        boolean sent = LlmGateway.submit(call, raw -> PromiseMoment.parseOutput(raw, session.conditionValue),
+        boolean sent = LlmGateway.submit(call, raw -> PromiseMoment.parseOutput(raw, session.conditionValue, keptTotal),
                 parsed -> onMoment(session, parsed, sheet, watch),
                 () -> {
                     if (SESSIONS.get(session.maidId) == session) session.modelSettled = true;
@@ -367,6 +370,7 @@ public final class PromiseRitualRunner {
             case "SHELTER" -> MaidMotion.SHELTER;
             case "THINK" -> MaidMotion.THINK;
             case "BECKON" -> MaidMotion.BECKON;
+            case "CURTSY" -> MaidMotion.CURTSY;
             default -> null;
         };
     }

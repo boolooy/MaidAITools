@@ -204,6 +204,57 @@ public final class PromiseMemo {
         save(book, s);
     }
 
+    /** Cumulative count of kept promises across all categories. */
+    public static int keptTotal(CompoundTag book) {
+        return open(book).keptTotal;
+    }
+
+    /** Adds one kept promise and returns the new cumulative total (read-only saves are unchanged). */
+    public static int addKept(CompoundTag book) {
+        State s = open(book);
+        if (book == null || s.readOnly) return s.keptTotal;
+        s.keptTotal++;
+        save(book, s);
+        return s.keptTotal;
+    }
+
+    /** Return gifts handed out on the given game day (0 on another day or legacy saves). */
+    public static int giftsToday(CompoundTag book, long day) {
+        State s = open(book);
+        return s.giftCount > 0 && s.giftDay == day ? s.giftCount : 0;
+    }
+
+    /** Records one return gift for the day; a new day resets the count. */
+    public static boolean markGift(CompoundTag book, long day) {
+        State s = open(book);
+        if (book == null || s.readOnly) return false;
+        if (s.giftCount <= 0 || s.giftDay != day) {
+            s.giftDay = day;
+            s.giftCount = 0;
+        }
+        s.giftCount++;
+        save(book, s);
+        return true;
+    }
+
+    /** Whether the daily warmth buff was already granted on the given game day. */
+    public static boolean buffUsedToday(CompoundTag book, long day) {
+        State s = open(book);
+        if (day == 0) return s.buffDay == Long.MIN_VALUE; // 0 in old saves means "never used"
+        return s.buffDay == day && day != Long.MIN_VALUE;
+    }
+
+    /** Marks the daily warmth buff as used; returns false when it was already used today. */
+    public static boolean markBuff(CompoundTag book, long day) {
+        State s = open(book);
+        if (book == null || s.readOnly) return false;
+        long stamp = day == 0 ? Long.MIN_VALUE : day;
+        if (s.buffDay == stamp) return false;
+        s.buffDay = stamp;
+        save(book, s);
+        return true;
+    }
+
     // ---- internals ----
 
     private static final class State {
@@ -220,6 +271,10 @@ public final class PromiseMemo {
         List<Integer> mentions = new ArrayList<>();
         int renewThread;
         long renewUntil;
+        int keptTotal;
+        long giftDay;
+        int giftCount;
+        long buffDay;
     }
 
     private static State open(CompoundTag book) {
@@ -259,6 +314,10 @@ public final class PromiseMemo {
         }
         if (root.contains("renewThread", Tag.TAG_INT)) s.renewThread = root.getInt("renewThread");
         if (root.contains("renewUntil", Tag.TAG_LONG)) s.renewUntil = root.getLong("renewUntil");
+        if (root.contains("keptTotal", Tag.TAG_INT)) s.keptTotal = Math.max(0, root.getInt("keptTotal"));
+        if (root.contains("giftDay", Tag.TAG_LONG)) s.giftDay = root.getLong("giftDay");
+        if (root.contains("giftCount", Tag.TAG_INT)) s.giftCount = Math.max(0, root.getInt("giftCount"));
+        if (root.contains("buffDay", Tag.TAG_LONG)) s.buffDay = root.getLong("buffDay");
         return s;
     }
 
@@ -338,6 +397,10 @@ public final class PromiseMemo {
         root.put("mentions", new IntArrayTag(ids));
         root.putInt("renewThread", s.renewThread);
         root.putLong("renewUntil", s.renewUntil);
+        root.putInt("keptTotal", s.keptTotal);
+        root.putLong("giftDay", s.giftDay);
+        root.putInt("giftCount", s.giftCount);
+        root.putLong("buffDay", s.buffDay);
         book.put(KEY, root);
     }
 }

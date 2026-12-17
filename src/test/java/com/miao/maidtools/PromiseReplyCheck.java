@@ -4,6 +4,7 @@ import com.miao.maidtools.promise.PromiseBook;
 import com.miao.maidtools.promise.PromiseCategory;
 import com.miao.maidtools.promise.PromiseCondition;
 import com.miao.maidtools.promise.PromiseContext;
+import com.miao.maidtools.promise.PromiseMemo;
 import com.miao.maidtools.promise.PromiseParty;
 import com.miao.maidtools.promise.PromiseReply;
 import com.miao.maidtools.promise.PromiseState;
@@ -133,6 +134,38 @@ public class PromiseReplyCheck {
         ok(rMany.codePointCount(0, rMany.length()) <= PromiseContext.MAX_CODE_POINTS,
                 "ritual + many promises within cap: " + rMany.codePointCount(0, rMany.length()));
         ok(PromiseContext.summary(new CompoundTag(), t0, labels, false, null).isEmpty(), "null ritual keeps old behavior");
+
+        // ---- 5c. cumulative title sentence appended last, lowest priority ----
+        var onlyTitle = new CompoundTag();
+        for (int i = 0; i < 3; i++) PromiseMemo.addKept(onlyTitle);
+        String onlyTitleText = PromiseContext.summary(onlyTitle, t0, labels, false);
+        ok(onlyTitleText.equals(PromiseContext.HEADER + "我们已经一起完成了3个约定（称号：说到做到的人）"),
+                "title-only book still gives the header and title sentence: " + onlyTitleText);
+        var belowTitle = new CompoundTag();
+        PromiseMemo.addKept(belowTitle);
+        PromiseMemo.addKept(belowTitle);
+        ok(PromiseContext.summary(belowTitle, t0, labels, false).isEmpty(), "no title sentence below three keeps");
+        var titleBook = new CompoundTag();
+        for (int i = 0; i < 7; i++) PromiseMemo.addKept(titleBook);
+        ok(PromiseContext.summary(titleBook, t0, labels, false).endsWith("我们已经一起完成了7个约定（称号：约定的常客）"), "second title sentence at 7");
+        for (int i = 0; i < 8; i++) PromiseMemo.addKept(titleBook);
+        ok(PromiseContext.summary(titleBook, t0, labels, false).endsWith("我们已经一起完成了15个约定（称号：一辈子的约定）"), "third title sentence at 15");
+        for (int i = 0; i < 3; i++) PromiseMemo.addKept(book);
+        String titledSummary = PromiseContext.summary(book, t0 + 200, labels, false);
+        ok(titledSummary.endsWith("；我们已经一起完成了3个约定（称号：说到做到的人）"),
+                "title sentence is appended after the existing summary: " + titledSummary);
+        ok(titledSummary.indexOf("最近：主人带一份苹果给我") < titledSummary.indexOf("我们已经一起完成了3个约定"),
+                "title sentence comes after recent result items");
+        var cappedBook = new CompoundTag();
+        for (int i = 0; i < 6; i++) {
+            var p = PromiseBook.propose(cappedBook, PromiseParty.OWNER, PromiseCategory.GO_PLACE,
+                    cond("place", String.valueOf(200 + i)), 3, t0, false);
+            p.ifPresent(x -> PromiseBook.confirm(cappedBook, x.threadId(), t0));
+        }
+        for (int i = 0; i < 3; i++) PromiseMemo.addKept(cappedBook);
+        String cappedTitle = PromiseContext.summary(cappedBook, t0, (c, v) -> "很长的地点名称".repeat(12), false);
+        ok(cappedTitle.codePointCount(0, cappedTitle.length()) <= PromiseContext.MAX_CODE_POINTS, "title summary stays within cap");
+        ok(!cappedTitle.contains("称号："), "lowest-priority title sentence is omitted when it does not fit");
 
         // ---- 6. performance ----
         long start = System.nanoTime();

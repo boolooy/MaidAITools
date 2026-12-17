@@ -241,6 +241,7 @@ public final class PromiseLoop {
                 PromiseBridge.celebrate(maid, ownerOrNull, p.threadId(), p.category(), p.condition());
             }
             PromiseReflect.start(ownerOrNull, maid, p, described);
+            PromiseBridge.reward(ownerOrNull, maid, p);
         } catch (RuntimeException ex) {
             LOG.warn("promise kept hook failed: {}", ex.toString());
         }

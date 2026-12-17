@@ -48,6 +48,11 @@ public final class PromiseBridge {
         if (book != null) Interests.bond(book, cause, m.level().getGameTime());
     }
 
+    /** Forwarding entry for promise code: grant the T-M1-14 rewards for a kept promise. */
+    public static void reward(ServerPlayer owner, EntityMaid maid, com.miao.maidtools.promise.Promise promise) {
+        PromiseRewardGiver.grant(owner, maid, promise);
+    }
+
     public static void change(EntityMaid m, String domain, String subject, String change, String reason, String tone) {
         CompoundTag book = LifeJournal.root(m, true);
         if (book != null) GrowthChanges.record(book, m.level().getGameTime(), domain, subject, change, reason, tone);

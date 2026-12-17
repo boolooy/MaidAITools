@@ -59,6 +59,15 @@ public final class PromiseHandbook {
             }
             out.add(new String[]{"约定信物", body.toString(), "note"});
         }
+        // 2b. cumulative reward title (only once at least one promise has been kept)
+        int keptTotal = hasMemo ? PromiseMemo.keptTotal(book) : 0;
+        if (keptTotal > 0) {
+            String title = PromiseRewards.titleFor(keptTotal);
+            String body = title.isEmpty()
+                    ? "累计兑现" + keptTotal + "次（3 次后获得称号）"
+                    : title + " · 累计兑现" + keptTotal + "次";
+            out.add(new String[]{"约定称号", body, "good"});
+        }
         // 3. recent results (latest five, newest first)
         if (hasPromises) {
             List<Promise> history = PromiseBook.history(book);

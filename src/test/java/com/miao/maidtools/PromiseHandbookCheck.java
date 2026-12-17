@@ -138,6 +138,37 @@ public class PromiseHandbookCheck {
         ok(!hasBlock(PromiseHandbook.blocks(noKeep, 9100), "约定信物"), "RECALL echo alone gives no keepsake block");
         ok(PromiseMemo.echoes(keep, Long.MAX_VALUE / 2).stream().anyMatch(e -> e.echo() == PromiseMemo.Echo.KEEPSAKE), "keepsake never expires");
 
+        // ---- 5b. cumulative reward title block ----
+        var titled = new CompoundTag();
+        for (int i = 0; i < 1; i++) PromiseMemo.addKept(titled);
+        var titledBlocks1 = PromiseHandbook.blocks(titled, 1000);
+        ok(titledBlocks1.size() == 1 && titledBlocks1.get(0)[0].equals("约定称号")
+                && titledBlocks1.get(0)[1].equals("累计兑现1次（3 次后获得称号）") && titledBlocks1.get(0)[2].equals("good"),
+                "one kept promise shows the countdown title block");
+        PromiseMemo.addKept(titled);
+        ok(block(PromiseHandbook.blocks(titled, 1000), "约定称号")[1].equals("累计兑现2次（3 次后获得称号）"), "two kept promises still show the countdown");
+        PromiseMemo.addKept(titled);
+        ok(block(PromiseHandbook.blocks(titled, 1000), "约定称号")[1].equals("说到做到的人 · 累计兑现3次"), "three kept promises show the first title");
+        for (int i = 0; i < 4; i++) PromiseMemo.addKept(titled);
+        ok(block(PromiseHandbook.blocks(titled, 1000), "约定称号")[1].equals("约定的常客 · 累计兑现7次"), "seven kept promises show the second title");
+        for (int i = 0; i < 8; i++) PromiseMemo.addKept(titled);
+        ok(block(PromiseHandbook.blocks(titled, 1000), "约定称号")[1].equals("一辈子的约定 · 累计兑现15次"), "fifteen kept promises show the third title");
+        var titleOrder = new CompoundTag();
+        int titleActive = PromiseBook.propose(titleOrder, PromiseParty.OWNER, PromiseCategory.DO_TOGETHER, rain(), 3, 1000, false).orElseThrow().threadId();
+        PromiseBook.confirm(titleOrder, titleActive, 1000);
+        for (int i = 0; i < 3; i++) PromiseMemo.addKept(titleOrder);
+        int titleHist = PromiseBook.propose(titleOrder, PromiseParty.OWNER, PromiseCategory.WAIT_RETURN, ret(), 3, 1000, false).orElseThrow().threadId();
+        PromiseBook.confirm(titleOrder, titleHist, 1000);
+        PromiseBook.resolve(titleOrder, titleHist, PromiseState.KEPT, 1100);
+        var titleOrderBlocks = PromiseHandbook.blocks(titleOrder, 1500);
+        ok(titleOrderBlocks.size() == 3 && titleOrderBlocks.get(0)[0].equals("进行中的约定")
+                && titleOrderBlocks.get(1)[0].equals("约定称号") && titleOrderBlocks.get(2)[0].equals("最近的约定"),
+                "title block sits before recent results and after active promises");
+        ok(!hasBlock(PromiseHandbook.blocks(new CompoundTag(), 1000), "约定称号"), "old save without promise data shows no title block");
+        var zeroMemo = new CompoundTag();
+        PromiseMemo.addEcho(zeroMemo, 5, PromiseMemo.Echo.KEEPSAKE, PromiseCategory.GIVE_ITEM, apple(), 100);
+        ok(!hasBlock(PromiseHandbook.blocks(zeroMemo, 200), "约定称号"), "memo without any kept promise shows no title block");
+
         // ---- 6. recent history: latest five, state text and echo suffix ----
         var hist = new CompoundTag();
         long clock = 1000;

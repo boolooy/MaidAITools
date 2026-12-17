@@ -28,6 +28,7 @@ public class MaidAiToolsMod {
         MaidConfig.register();
         // Tools are registered through MaidExtension (@LittleMaidExtension).
         // Placement tracking lets mine_block avoid tearing down player builds.
+        NeoForge.EVENT_BUS.addListener(PromiseRewardGiver::onPlayerLogin);
         NeoForge.EVENT_BUS.addListener(PlacedBlockTracker::onEntityPlace);
         NeoForge.EVENT_BUS.addListener(PlacedBlockTracker::onBreak);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,LifeJournal::mined);
