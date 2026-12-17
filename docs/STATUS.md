@@ -2,7 +2,7 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-17（执行 Agent 完成 T-M1-00 FactGuard 加固，待审查）
+- 更新：2026-12-17（执行 Agent 完成 T-M1-02 兑现谓词与附属记忆，待审查）
 - 当前里程碑：**M1 约定原型**
 - 已部署版本：r60.1 + T-M0-05（`OwnerCare.quietCompany` 修复 + LLM 网关接线），SHA256 `EB3D50FB5D42529451C5C97CC37ACE4E2D2A0250F7AC26869D55035B004DB96D`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
@@ -11,7 +11,6 @@
 
 | 任务 | 依赖 | 备注 |
 |---|---|---|
-| T-M1-02 兑现谓词与附属记忆 | T-M1-01（已审查通过） | 纯逻辑 |
 | T-M1-03 文本、预筛与解析模板 | T-M1-01（已审查通过） | 纯逻辑 + 评测配置 |
 
 ## 等待依赖
@@ -34,6 +33,7 @@
 | 任务 | 执行者提交说明 |
 |---|---|
 | T-M1-00 FactGuard 加固 | R-005：`FactSheet`/`FactGuard` 把全角及其他 Unicode 十进制数字归一为 ASCII 再收集/检查（`２４`→24，`２５` 拒绝，混写 `2４`→24，19 位仍拒绝）；R-006：长白名单名只抹掉自身覆盖的片段（替换为占位符）后再看短观察词，`新春酒狐和新春` 被拒；`FactGuardCheck` 70→88 断言；构建与 26 组离线测试通过；纯逻辑未部署 |
+| T-M1-02 兑现谓词与附属记忆 | 新增 `promise/PromiseWorld`、`PromisePredicates`（`timeOf`/`holds`/`delta`，WAIT_RETURN 两阶段）、`PromiseMemo`（`book.promiseMemo` v1：每日关系记账、婉拒冷却 24000、每日提议名额、余韵 RECALL 30 天/AGAIN 3 天/KEEPSAKE 永不过期、上限 4/8、`recallReady`/`usedRecall`、`weight`、落空提及队列 6、续约窗口 1200，`v>1` 只读）；`PromisePredicateCheck` 35 断言、`PromiseMemoCheck` 65 断言（1000 次 delta+recallReady 6.9ms）；未改已有文件；构建 157 源、28 组离线测试全部通过；纯逻辑未部署 |
 
 ## 已完成
 
@@ -54,5 +54,5 @@
 
 ## 建议领取顺序
 
-单个执行 Agent：T-M1-00 → T-M1-02 → T-M1-03 → T-M1-04 → T-M1-05 → T-M1-06 → T-M1-07 → T-M1-08 → T-M1-09。
+单个执行 Agent：T-M1-03 → T-M1-04 → T-M1-05 → T-M1-06 → T-M1-07 → T-M1-08 → T-M1-09（T-M1-00 待审查，须在 T-M1-06 前通过）。
 T-M1-04 起每个任务都需要占用游戏实机测试（DEV02/MAIDTEST），部署前确认游戏已退出。
