@@ -142,6 +142,13 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - 备注（非阻塞）：其一，当天名额在 submit 前占用，模型超时也会消耗当天名额（本次因此用 `/time add 24000` 跨日重试）——符合任务“只在真正提交请求前占用”，是否让超时归还名额留待试玩反馈。其二，`---约定+` 答应她提议的路径未实机走（与主人提议共用状态机与 T-M1-05 兑现循环，离线与代码核对通过）。其三，同日不再提在实机是“当天名额已用”的全类别效果，冷却按类别由 `PromiseCandidateCheck` 离线覆盖。其四，评测集 12 条未实跑（无 Key）。
 - 结论：接受，移入已完成；T-M1-08 继续可领取，T-M1-09 待 T-M1-08。
 
+### T-M1-08 手账“约定”区块、帮助与补全 — 通过（2026-12-18）
+
+- 审查依据：提交 `d2ee8c7`，改动 6 个文件均在允许范围（新增 `promise/PromiseHandbook` 与 `PromiseHandbookCheck`；`GrowthHandbook` 近况页末 12 行；`MaidHelp` 一条说明；STATUS/HANDOFF）。`PromiseHandbook` 只 import `java.util`/`net.minecraft.nbt`，标签解析由主包 `GrowthHandbook` 经 `PromiseBridge.siteLabel/itemName` 注入，未新增网络载荷或客户端类。
+- 复核：2026-12-18 在当前树重跑 `check-offline.ps1`，31 组全部通过（`PromiseHandbook: 56 assertions passed`）；T-M1-09 实机（`M1-S8-handbook.png`）独立再次看到“约定信物：钻石（第72天）”与“最近的约定”5 条（婉拒/取消/落空/取消/兑现·想起），与当场日志一致；帮助与 Tab 补全见执行者 18:14–18:18 证据。
+- 备注（非阻塞）：CANCELLED 统一显示“取消”（R-009 已接受）；`/maidtools promise lapse` 斜杠补全未做（调试指令，帮助已说明）；`v>1` 只读提示与 WAIT_RETURN 进行中显示仅离线覆盖。
+- 结论：接受，移入已完成。
+
 （M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
 ### 模型评测
