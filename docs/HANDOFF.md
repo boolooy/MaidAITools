@@ -1,31 +1,24 @@
 # HANDOFF — 跨会话交接（每次覆盖写，只写最近一次）
 
 - 时间：2026-12-17
-- 会话：执行 Agent（T-M1-07 女仆主动提议：桌面空闲后完成实机补测）
+- 会话：高级模型（审查 T-M1-07，确认 T-M1-08 可领取）
 
-## 本次完成（T-M1-07 收尾）
-1. 发现并修复一个实机缺陷（提交 `3f002c1`）：主动提议提示里的候选行含“（3天内）”及地点标签里的数字（如“约700格、去过1次”），但 FactGuard 先前只允许事实事件（e1..eN）里的数字，模型邀请语一旦写“3天内”就被判 `unlisted number 3`（16:35 首次实机即此原因被拒）。修复：`PromiseCandidates.numbersIn(texts)`（提取 ≤18 位数字串）提取**去掉 cN 前缀的候选描述**中的数字，`PromiseProposer` 在建好 FactSheet 后逐个 `facts.allowNumber`；`PromiseCandidateCheck` 增 4 断言（54→58）。全量 30 组离线通过。
-2. 重新部署并实机验证（16:37–16:41，DEV02/MAIDTEST，一次会话；日志摘录 `T-M1-07-session.log.txt`）：
-   - 进入世界后 `/time add 24000`（换到新的一天，避开 16:35 那次被拒已占用的当天名额）+ `/time add 7000`（把当天时间推过偏移）。16:38:11.977 INFO `promise offered maid=cc79d3de-… thread=15 category=GO_PLACE cond=place:1934539`；聊天 `[远程女仆] [新春酒狐] 主人，3天内陪我去南方约700格的地方玩好吗？（约定：一起去南方约700格、去过1次、上次在0天前的地方（3天内）。回复 ---约定+ 答应，---约定- 婉拒）`；截图 `T-M1-07-a-offer.png`（聊天行与她的三行提议）。
-   - `---约定- 新春酒狐` → INFO `promise declined … thread=15 category=GO_PLACE`、`[CHAT] 好的，这次就不约了。`；`---约定 历史 新春酒狐` → `#15 一起去南方约700格、去过1次、上次在0天前的地方 · 婉拒`（其后 #14…#11 兑现）；手账变化页截图 `T-M1-07-b-decline-changes.png` 顶部：`刚刚 · 约定 · 一起去南方约700格、去过1次、上次在0天前的地方 / 婉拒 / 原因：主人很坦白地拒绝了（不扣关系）`。
-   - 同一天不再提：婉拒后继续在 8 格内空闲观察 **150 秒**（16:38:31→16:41:19，`/time query daytime` 由 18931 到 22641，仍为同一天），期间日志无新的 `promise offered`。
-   - `---AI统计` 网关行：`promise.propose 发送2 成功1 格式失败0 校验失败0 超时1 错误0 缓存0 预算拒绝0 去重拒绝0`。成功的一次即 thread=15；另 1 次在进入世界后不久发出、12 秒内模型未返回而超时，按兜底“本次不提议”（该次占用了当时的当天名额，因此实机用 `/time add 24000` 换日重试；fallback 仅 DEBUG，日志无直接时间戳）。
-   - 全程无 `com.miao` 异常/ERROR；游戏已退出（WM_CLOSE）。
+## 本次完成
+1. 独立审查 T-M1-07：实现 `40e99a4` + 修复 `3f002c1` + 证据文档 `a8fd359`；文件范围、主包未改、依赖边界核对通过；`PromiseCandidates.build`/`dailyOffset`、`PromiseProposer`（200 tick、条件、名额占用、FactGuard、兜底、日志/气泡/聊天）、`PromiseCommands` 婉拒分支（MAID 冷却+账本、无数值加分）逐项核对；`PromiseCandidateCheck` 58 断言、`PromiseIntentCheck` 125 断言，30 组离线全过；评测配置 validate 与逐字比对通过、未实跑。
+2. 实机证据核对（`T-M1-07-session.log.txt`、`T-M1-07-a-offer.png`、`T-M1-07-b-decline-changes.png`）：thread=15 主动提议（GO_PLACE，真实模型输出过 Schema+FactGuard）、`---约定-` 婉拒与变化页“婉拒 · 主人很坦白地拒绝了（不扣关系）”、历史 `#15 … 婉拒`、同日 150 秒（daytime 18931→22641）无新提议；`---AI统计` `promise.propose 发送2 成功1 超时1`（成功即 thread=15；超时 1 次按兜底未提议；首次试跑暴露的“候选数字 3 被 FactGuard 拒绝”已由 `3f002c1` 修复并复验）。无 `com.miao` 异常，游戏已退出。
+3. `docs/REVIEW.md`：M1 审查新增 T-M1-07 通过（含 4 条非阻塞备注：超时也占当天名额、`---约定+` 答应路径未实机、同日不再提实机为全类别名额效果、评测未实跑）。`docs/STATUS.md`：T-M1-07 移入已完成，T-M1-08 列为可领取，T-M1-09 等待。
 
-## 提交与部署
-- 提交：`40e99a4`（T-M1-07 实现：代码/测试/评测/文档）、`3f002c1`（修复：允许候选行数字）、`049a20d`（测试稳定性：`PromiseCheck` 性能断言预热+取 3 批最小均值）、本提交（STATUS/HANDOFF 实机证据）。
-- 部署：安装 SHA256 `924D8B7F236577217E629BF08F964B4394291147B0A9CA13BE07B56BE8EBF82D`；上一版备份 `mods\maid_ai_tools-1.8.0.jar.20261217-163614.bak`（`B665DEC2…`，无数字白名单的初版构建）；再前一版 `...20261217-151800.bak`（`C4289E49…`，仅到 T-M1-06）。
+## 当前状态
+- 已完成：M0 全部 + T-M1-00..07；待开始：**T-M1-08（手账近况页“约定”区块 + 帮助/补全收尾）**；等待：T-M1-09（评测实跑与试玩，需用户终端提供 Key 并亲自试玩）。
+- 部署：SHA256 `924D8B7F236577217E629BF08F964B4394291147B0A9CA13BE07B56BE8EBF82D`（含 T-M1-07 修复）；备份 `...20261217-163614.bak`（`B665DEC2…`）、`...20261217-151800.bak`（`C4289E49…`）。游戏已退出，晴天，配置未改。
+- 测试世界：新春酒狐约定历史 #1–#14（见前）+ #15（她主动提议的 GO_PLACE，已婉拒），active 空，`next=16`；`promiseMemo` 当天已提议、GO_PLACE 冷却；游戏内第 73 天、夜间（daytime 约 22641 之后自然流逝）；玩家约 `-632.6, 70, -1666`。源码最新提交为本次审查提交（revision 90）。
 
-## 观察 / 未测
-- 主动提议的真实模型 1 次成功输出通过 Schema 与 FactGuard（`pick=c2?` 实际选定 GO_PLACE 候选），邀请语 21 字、数字 3/700 均来自候选；另 1 次模型超时未返回（兜底=不提议）。评测集 `promise.propose` 12 条仍未实跑（无评测 Key）。
-- 模型在“答应”路径（`---约定+` 对 MAID 提议→ ACTIVE，之后还可正常兑现/落空）本次未实机走（婉拒路径已验；`PromiseBook.propose(MAID,…)` 与 OWNER 提议共用同一状态机与 T-M1-05 兑现循环，离线与代码核对通过）。
-- 同日“不再提同类”的直接机制是当天名额已用（全类别）；冷却仅约束被婉拒的类别，由 `PromiseCandidateCheck` 离线覆盖（cooling 排除用例）。
-- 观察：超时的 P2 请求也会占用当天名额（按任务“只在真正提交请求前占用”），模型偶发超时会让该女仆当天不再提议；是否改为“超时不占名额”可在试玩后决定。
-
-## 世界状态变化
-- 时间：`/time add 24000` + `/time add 7000` 推进了一天并到约 18900（查询时 daytime 22641，夜间）；当前在游戏内第 73 天（手账显示）。天气未改（仍晴）。
-- 约定：新增 `#15`（她主动提议的 GO_PLACE，已被婉拒）；`next=16`；`promiseMemo` 记录了当天已提议与 GO_PLACE 婉拒冷却；主人关系/物品无变化（期间她的日常小动作带来既有喜恶/性格小变化）。
-- 玩家位置约 `-632.6, 70, -1666`；实例 `screenshots\` 新增 2 张 F2 截图（已复制为 `T-M1-07-a-offer.png`、`T-M1-07-b-decline-changes.png`）。
+## T-M1-08 执行提示（手账区块、帮助与补全）
+- 允许文件：新增 `promise/PromiseHandbook.java`（纯逻辑，只依赖 NBT 与 promise 包）+ `src/test/java/com/miao/maidtools/PromiseHandbookCheck.java`（≥12 断言）；修改 `GrowthHandbook.java`（`build` 近况页末尾按顺序 `addBlock`，约 3 行）、`MaidHelp.java`、`client/MaidCompletions.java`（如发现遗漏）；`PromiseBridge` 若需包装可加只读辅助（任务允许条件性修改）。
+- 契约：`PromiseHandbook.blocks(CompoundTag book, long now) → List<String[]>`，每项 `{title, body, tone}`（tone ∈ good/note/bad，与 `GrowthHandbook.addBlock` 一致）；区块：①“进行中的约定”（每条 `#N 描述（剩N天｜待确认｜进度xx%）`，DO_TOGETHER 进度=progress/600 百分比，WAIT_RETURN 显示“等主人回来（已出发/等主人出发）”；无则不显示）；②“约定信物”（KEEPSAKE 回响的物品名与兑现日期“第N天”；无则不显示）；③“最近的约定”（历史最近 5 条 `描述 · 兑现/落空/婉拒/取消/过期未确认`，兑现条目附余韵 `· 想起/想再约/信物/满足`）；全部文本来自 `PromiseText` 与程序枚举，不含坐标/UUID/模型原文；每块 ≤12 行；旧档无 `promises`/`promiseMemo` 不报错；`v>1` 显示“约定数据来自更新的版本，只读”一行。
+- 看 `GrowthHandbook.build` 近况页现有写法（`addBlock(blocks, title, body, tone)` 与 `addTab(tabs,"近况",blocks)`），在 `addTab(tabs, "近况", blocks)` 之前把 `PromiseHandbook.blocks(book, now)` 逐项加入；注意 `book` 变量在该方法中的作用域（可能是 `LifeJournal.root(m,false)` 或 null，需判空）。
+- 实机注意：进世界先 `---新春酒狐 过来` 保证 4 格内；可先造一条进行中的约定（`--新春酒狐 下次下雨陪你看雨`→`---约定+`）让“进行中的约定”区块有内容；`---手账 新春酒狐` 打开手账 → 数字键 `6` 切到“近况”页 → F2 截图 → Esc。近况页可能有多块，必要时滚动鼠标滚轮再看；截图存 `%LOCALAPPDATA%\Temp\opencode\T-M1-08-*.png`。`/--help` 约定说明已在 T-M1-04 加过，检查是否需补“续约/主动提议/落空/手账约定区块”字样；Tab 补全核对 `---约定`、`---约定+`、`---约定-`、`---约定 取消`、`---约定 历史` 已有（T-M1-04 加过），T-M1-08 只需核对或补 `/maidtools promise lapse`。
+- 辅助脚本在 `%LOCALAPPDATA%\Temp\opencode\`：`launch_mc.ps1`（启动并进档，若 PCL 点击无效再点一次）、`mcchat.ps1`（默认发聊天/`---` 指令；`-Slash` 发 `/` 命令，读 `chat_text.txt` 与 `mc_hwnd.txt`）。截图前确认前台不是别的游戏（`GetForegroundWindow`）。
 
 ## 下一步（建议）
-高级模型审查 T-M1-07（实现 `40e99a4` + 修复 `3f002c1` + 本证据提交），通过后移入已完成；随后执行 Agent 做 **T-M1-08**（手账近况页“约定”区块 + 帮助/补全收尾，纯逻辑 `PromiseHandbook` 需 `PromiseHandbookCheck`）。T-M1-09 需用户在终端提供评测 Key 并亲自试玩。
+执行 Agent 领取 T-M1-08，完成后移入待审查；高级模型审查后 M1 只剩 T-M1-09（需用户配合：终端里提供评测 Key + 亲自试玩）。

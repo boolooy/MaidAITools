@@ -2,7 +2,7 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-17（执行 Agent 完成 T-M1-07 实机验证，待审查）
+- 更新：2026-12-17（T-M1-07 审查通过；T-M1-08 可领取）
 - 当前里程碑：**M1 约定原型**
 - 已部署版本：r60.1 + T-M0-05 + T-M1-04/05/06/07，SHA256 `924D8B7F236577217E629BF08F964B4394291147B0A9CA13BE07B56BE8EBF82D`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
@@ -11,7 +11,7 @@
 
 | 任务 | 依赖 | 备注 |
 |---|---|---|
-| T-M1-08 手账区块与帮助 | T-M1-05（已审查通过） | 胶水 + 实机；建议在 T-M1-07 实机完成后做 |
+| T-M1-08 手账区块与帮助 | T-M1-05（已审查通过） | 胶水 + 实机；`PromiseHandbook` 纯逻辑需 `PromiseHandbookCheck` |
 
 ## 等待依赖
 
@@ -25,9 +25,7 @@
 
 ## 待审查
 
-| 任务 | 执行者提交说明 |
-|---|---|
-| T-M1-07 女仆主动提议 | 代码提交 `40e99a4` + 修复 `3f002c1` + 实机证据文档：`PromiseCandidates`（四来源候选、权重、`numbersIn`）、`PromiseProposer`（每 200 tick、每日一次、8 格平静、当天偏移、P2 `promise.propose` + FactGuard）、`PROPOSE_V1`/`proposeV1`、`PromiseCommands` 婉拒分支（MAID 约定→冷却 24000 tick + 变化账本“婉拒 · 主人很坦白地拒绝了（不扣关系）”）、tick/reset 接线；`PromiseCandidateCheck` 58 断言，`PromiseIntentCheck` 125 断言；`llm-eval/promise.propose` 12 条（validate 与逐字比对通过，模型未实跑）；构建 168 源、30 组离线通过；已部署 SHA256 `924D8B7F…`；实机（16:37–16:41，DEV02/MAIDTEST）：`/time add 24000`+`/time add 7000` 后 `promise offered … thread=15 category=GO_PLACE cond=place:1934539` 与聊天邀请行；`---约定- 新春酒狐` → “好的，这次就不约了。”+ `promise declined … thread=15`，手账变化页“约定 · 一起去南方约700格… · 婉拒 · 原因：主人很坦白地拒绝了（不扣关系）”，历史显示 `#15 … 婉拒`；同一天内继续观察 150 秒（daytime 22641 仍为同一天）无新的 `promise offered`；`---AI统计` 网关行 `promise.propose 发送2 成功1 格式失败0 校验失败0 超时1`（成功即 thread=15；另 1 次超时按兜底未产生提议）；游戏已退出、无 `com.miao` 异常 |
+（无）
 
 ## 已完成
 
@@ -47,6 +45,7 @@
 | T-M1-04 聊天识别与约定指令 | `REVIEW.md` M1 审查：通过（`86d0f07`；部署 `B9F2669A…`；实机 a–f 通过；R-009 外观偏差接受） |
 | T-M1-05 兑现循环、落空提及与续约 | `REVIEW.md` M1 审查：通过（`7696e53`；部署 `4CBD29BC…`；实机 a–d 通过：雨天/赠礼/等我回来兑现、落空不扣分、提及、续约） |
 | T-M1-06 兑现后的解读与余韵 | `REVIEW.md` M1 审查：通过（`78067f9`；部署 `C4289E49…`；112 断言；实机 reflect 6/6 成功、RECALL 与 KEEPSAKE/约定信物验证） |
+| T-M1-07 女仆主动提议 | `REVIEW.md` M1 审查：通过（`40e99a4` + 修复 `3f002c1`；部署 `924D8B7F…`；实机主动提议 thread=15、婉拒账本与同日不再提通过） |
 
 ## 阻塞
 

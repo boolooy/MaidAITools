@@ -134,6 +134,14 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - 备注（非阻塞）：其一，前 4 次赠物模型选 QUIET/RECALL，第 5 次（钻石，“当作我们的信物”）才选 KEEPSAKE——属于模型选择分布，兜底与 KEEPSAKE 执行路径均已由代码和本次实机覆盖；在 `llm-eval` 实跑后可观察 KEEPSAKE 比例。其二，thread=11/12/13 的 RECALL 回响因她当时气泡频繁（`calmNear` 要求无气泡）且随后转晴未触发，RECALL 机制已由 thread=9 实机验证。其三，兜底路径、600 tick 过期、非赠物 KEEPSAKE→QUIET 仅代码/离线覆盖，未实机触发。其四，性能要求（构造 ≤2 ms、RECALL 检查 ≤0.05 ms）未单独计时，构造为少量 NBT 读取与字符串拼接、RECALL 检查仅在存在 RECALL 回响时解析 ≤8 条回响。
 - 结论：接受，移入已完成；T-M1-07、T-M1-08 可领取（建议 07 随后做，以便 PROPOSE_AGAIN 生效）。
 
+### T-M1-07 女仆主动提议约定 — 通过（2026-12-17）
+
+- 审查依据：提交 `40e99a4`（实现）、`3f002c1`（修复：允许候选行数字）、`a8fd359`（实机证据文档）；改动均在允许范围（`PromiseCandidates`/`PromiseProposer`/`PromiseCandidateCheck`、`PromisePrompts`、`PromiseLoop` 加一行、`PromiseCommands` 婉拒分支、`PromiseIntake.reset` 加一行、`llm-eval/promise.propose`、README、REVIEW/STATUS/HANDOFF），`PromiseIntentCheck.java` 虽不在文件清单但验收标准第 1 条明确要求在其中加 `proposeV1` 断言，属允许的验收要求；主包任何文件未改（`git diff --name-only d5a851d..HEAD` 证实）；`PromiseProposer` 只 import `PromiseBridge`/`MaidConfig`/`MaidRegistry` 与 `llm.*`。另 `049a20d` 为测试稳定性改动（`PromiseCheck` 性能断言预热+取 3 批最小均值，预算不变），经高级模型授权、不涉产品代码。
+- 行为核对：`PromiseCandidates.build` 来源顺序与权重稳定排序、地点 32 格边界与至多 1 条（调用方按 visits 降序）、时段公式字面实现（`<11500 dusk/<13500 night/否则 dawn`，含 dayTime 回绕）、仅当前 clear 给 rain、冷却与同类别同条件 open 排除、WAIT_RETURN 永不出现、null 安全、≤4 条；`dailyOffset` 2000–18000 且确定、随日与 UUID 变化。`PromiseProposer.tick` 每 200 tick、`lifeAI`、主人在线同维度非旁观、无 PROPOSED、ACTIVE<6、时间过偏移、`calmNear(8)`、候选空不占名额、`markProposed` 仅在 submit 前占用、P2_INTROSPECTION、FactSheet（e1 心愿或最近记忆+至多 4 条）、allowName 含候选 label 与 watchlist、`numbersIn` 只取候选描述（不含 cN）中的数字逐个 `allowNumber`；回调重查主人/女仆，NONE 结束，越界忽略，FactGuard 失败 `reportGuardFailure("promise.propose")` 并结束（兜底=不提议），成功 `propose(MAID,…,3天,conditionTrueNow)` + INFO `promise offered` + 气泡 + 聊天格式。`PromiseCommands` 婉拒对 `by==MAID` 加 24000 tick 类别冷却与账本“不扣关系”，对主人约定不加冷却；未调用任何数值加分接口。
+- 实机核对（`T-M1-07-session.log.txt`、`T-M1-07-a-offer.png`、`T-M1-07-b-decline-changes.png`）：16:38:11 `promise offered … thread=15 category=GO_PLACE cond=place:1934539` 与聊天邀请（21 字，数字 3/700 均出自候选）；`---约定- 新春酒狐` → `promise declined … thread=15`、`好的，这次就不约了。`、历史 `#15 … 婉拒`、变化页“约定 · 一起去南方约700格… · 婉拒 · 原因：主人很坦白地拒绝了（不扣关系）”；婉拒后同日 150 秒（daytime 18931→22641，仍同一天）无新的 `promise offered`；`---AI统计` `promise.propose 发送2 成功1 格式失败0 校验失败0 超时1 错误0`——首次实机试跑（16:35）暴露出 FactGuard 拒绝候选数字“3”的缺陷，已在 `3f002c1` 修复并验证；另 1 次发送为模型 12 秒未返回的超时，按兜底未提议。无 `com.miao` 异常，游戏已退出。
+- 备注（非阻塞）：其一，当天名额在 submit 前占用，模型超时也会消耗当天名额（本次因此用 `/time add 24000` 跨日重试）——符合任务“只在真正提交请求前占用”，是否让超时归还名额留待试玩反馈。其二，`---约定+` 答应她提议的路径未实机走（与主人提议共用状态机与 T-M1-05 兑现循环，离线与代码核对通过）。其三，同日不再提在实机是“当天名额已用”的全类别效果，冷却按类别由 `PromiseCandidateCheck` 离线覆盖。其四，评测集 12 条未实跑（无 Key）。
+- 结论：接受，移入已完成；T-M1-08 继续可领取，T-M1-09 待 T-M1-08。
+
 （M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
 ### 模型评测
