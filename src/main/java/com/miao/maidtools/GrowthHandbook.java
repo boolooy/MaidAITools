@@ -270,6 +270,18 @@ final class GrowthHandbook {
         String notes = OwnerNotes.summary(book, today, true);
         addBlock(blocks, "她记住的相处偏好", notes.isBlank() ? "尚无。可以直接对她说‘以后叫我……’‘记住我喜欢……’或‘工作的时候安静一点’。" : notes, "neutral");
         addBlock(blocks, "最近的互动反馈", LifeGrowth.report(book, now), "neutral");
+        // Promises: open promises, keepsakes and recent results, all program text (no model lines).
+        for (String[] promiseBlock : com.miao.maidtools.promise.PromiseHandbook.blocks(book, now, (category, value) -> switch (category) {
+            case GO_PLACE -> {
+                String site = com.miao.maidtools.PromiseBridge.siteLabel(m, player, value);
+                yield site.isEmpty() ? "那个地方" : site;
+            }
+            case GIVE_ITEM -> {
+                String item = com.miao.maidtools.PromiseBridge.itemName(value);
+                yield item.isEmpty() ? value : item;
+            }
+            default -> "";
+        })) addBlock(blocks, promiseBlock[0], promiseBlock[1], promiseBlock[2]);
         addTab(tabs, "近况", blocks);
 
         // 7. Change ledger -------------------------------------------------------
