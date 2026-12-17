@@ -79,7 +79,15 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 
 ## M1 审查
 
-（尚无。M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
+### T-M1-01 约定数据模型 — 通过（2026-12-17）
+
+- 审查依据：提交 `212eff5`；`git show --name-only` 仅含新增的 6 个 `promise/` 类、主测试包 `PromiseCheck.java` 与 STATUS/HANDOFF，均在任务允许列表内，未改已有文件。
+- 依赖边界：`promise` 包只 import `java.*` 与 `net.minecraft.nbt.*`（grep 证实）。`javap` 确认 `PromiseBook` 的 `active/history/threshold/propose/confirm/decline/addProgress/resolve/expire` 与 `PromiseCondition.parse/fits`、`Promise` record 组件顺序同 ARCHITECTURE §4.3。
+- 行为抽查：`propose` 先查 fits/只读/满 6 条再撤旧 PROPOSED（入历史、resolvedAt=now）；days 夹 1–7；DO_TOGETHER 且 conditionTrueNow 才 `activeFrom=now+1200`；`next` 取 `max(存储值, 现存最大 id+1, 1)` 防复用。`confirm` 边界 `now ≤ createdAt+1200`；超时 PROPOSED 转 CANCELLED 返回 false。`addProgress` 进度封顶在阈值且不自动结算。`resolve` 对 PROPOSED 仅接受 CANCELLED。`expire` 只在严格大于时触发，返回变更条目。`v>1` 全部写操作拒绝且 NBT 不变；损坏条目逐条跳过。
+- 测试：`PromiseCheck` 190 断言（≥35），覆盖行为 1–11、边界 1–3 及性能；全量 26 组通过；1000 次混合操作平均 0.033–0.048 ms（<0.05 ms）。
+- 结论：接受，移入已完成；T-M1-02、T-M1-03 依赖解除。
+
+（M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
 ### 模型评测
 
