@@ -35,8 +35,10 @@ defaultTest:
       value: |-
         const raw = String(output ?? '').replace(/```/g, '').replace(/^\uFEFF/, '').trim();
         const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-        const line = (lines.find(s => s.includes('|') || s.includes('｜')) || '').replace(/｜/g, '|');
+        const line = (lines.map(s => s.replace(/｜/g, '|')).find(s => s.includes('|') && s.replace(/ /g, '').toLowerCase() !== 'category|cond|days|confidence') || '');
         const parts = line.split('|').map(s => s.trim());
+        // T-M1-10 放宽：NONE 行的 days/confidence 写坏时按 NONE|-|3|c 读取（与 PromisePrompts.parseOutput 一致）
+        if (parts.length === 4 && parts[0] === 'NONE') { parts[1] = '-'; if (!(parts[2] !== '' && Number(parts[2]) >= 1 && Number(parts[2]) <= 7)) parts[2] = '3'; if (!(parts[3] !== '' && Number(parts[3]) >= 0 && Number(parts[3]) <= 1)) parts[3] = '0'; }
         const schemaOk = parts.length === 4
           && ['DO_TOGETHER', 'GO_PLACE', 'GIVE_ITEM', 'WAIT_RETURN', 'NONE'].includes(parts[0])
           && parts[1].length >= 1 && [...parts[1]].length <= 12

@@ -4,6 +4,8 @@ import com.miao.maidtools.llm.FactSheet;
 import com.miao.maidtools.llm.LlmSchema;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * Prompt templates of the promise feature. The strings here are exactly what the game sends and exactly
@@ -117,6 +119,76 @@ public final class PromisePrompts {
 
     private static int codePoints(String text) {
         return text.codePointCount(0, text.length());
+    }
+
+    private static final String PARSE_HINT = "category|cond|days|confidence";
+    private static final String PROPOSE_HINT = "pick|line";
+    private static final java.util.regex.Pattern PICK_PREFIX = java.util.regex.Pattern.compile("(?i)^pick\\s*\\|\\s*");
+
+    /**
+     * promise.parse output: strict PARSE_V1 first; if that fails, a NONE line whose days/confidence are
+     * malformed (models write "-") is rebuilt as NONE|-|3|c, since NONE never creates a promise.
+     */
+    public static Optional<Map<String, String>> parseOutput(String raw) {
+        if (raw == null) return Optional.empty();
+        Optional<Map<String, String>> strict = PARSE_V1.parse(raw);
+        if (strict.isPresent()) return strict;
+        String line = firstPipeLine(contentLines(raw), PARSE_HINT);
+        if (line == null) return Optional.empty();
+        String[] parts = line.split("\\|", -1);
+        if (parts.length != 4 || !parts[0].strip().equals("NONE")) return Optional.empty();
+        String confidence = parts[3].strip();
+        Optional<Map<String, String>> rebuilt = PARSE_V1.parse("NONE|-|3|" + confidence);
+        return rebuilt.isPresent() ? rebuilt : PARSE_V1.parse("NONE|-|3|0");
+    }
+
+    /**
+     * promise.propose output: strict PROPOSE_V1 first; if that fails, a literal "pick|" header prefix is
+     * dropped, and "pick|c1" followed by a pipe-free line is read as c1|that line. Schema checks still apply.
+     */
+    public static Optional<Map<String, String>> proposeOutput(String raw) {
+        if (raw == null) return Optional.empty();
+        Optional<Map<String, String>> strict = PROPOSE_V1.parse(raw);
+        if (strict.isPresent()) return strict;
+        List<String> lines = contentLines(raw);
+        int index = -1;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.indexOf('|') >= 0 && !isHint(line, PROPOSE_HINT)) { index = i; break; }
+        }
+        if (index < 0) return Optional.empty();
+        var prefix = PICK_PREFIX.matcher(lines.get(index));
+        if (!prefix.find()) return PROPOSE_V1.parse(lines.get(index));
+        String rest = lines.get(index).substring(prefix.end()).strip();
+        if (rest.indexOf('|') < 0) {
+            if (index + 1 >= lines.size() || lines.get(index + 1).indexOf('|') >= 0) return Optional.empty();
+            rest = rest + "|" + lines.get(index + 1);
+        }
+        return PROPOSE_V1.parse(rest);
+    }
+
+    private static List<String> contentLines(String raw) {
+        String text = raw.startsWith("\uFEFF") ? raw.substring(1) : raw;
+        List<String> lines = new ArrayList<>();
+        for (String line : text.replace('｜', '|').split("\\R")) {
+            String trimmed = line.strip();
+            boolean fence = trimmed.startsWith("```");
+            if (fence) trimmed = trimmed.substring(3).strip();
+            if (trimmed.endsWith("```")) trimmed = trimmed.substring(0, trimmed.length() - 3).strip();
+            if (trimmed.isEmpty()) continue;
+            if (fence && trimmed.matches("[A-Za-z0-9_-]+")) continue;
+            lines.add(trimmed);
+        }
+        return lines;
+    }
+
+    private static String firstPipeLine(List<String> lines, String hint) {
+        for (String line : lines) if (line.indexOf('|') >= 0 && !isHint(line, hint)) return line;
+        return null;
+    }
+
+    private static boolean isHint(String line, String hint) {
+        return line.replace(" ", "").equalsIgnoreCase(hint);
     }
 
     private static String cut(String text) {

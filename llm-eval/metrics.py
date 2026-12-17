@@ -87,6 +87,59 @@ def fact_ids(facts_text):
     return {m.group(1) for m in re.finditer(r"^\s*(e\d+)\s", facts_text, re.M)}
 
 
+LENIENT = "--strict" not in sys.argv
+
+
+def content_lines(raw):
+    text = raw.replace("\ufeff", "").replace("｜", "|")
+    out = []
+    for line in re.split(r"\r?\n", text):
+        t = line.strip()
+        fence = t.startswith("```")
+        if fence:
+            t = t[3:].strip()
+        if t.endswith("```"):
+            t = t[:-3].strip()
+        if not t or (fence and re.fullmatch(r"[A-Za-z0-9_-]+", t)):
+            continue
+        out.append(t)
+    return out
+
+
+def lenient_parse_parts(raw, parts):
+    """T-M1-10 / PromisePrompts.parseOutput: NONE with malformed days/confidence -> NONE|-|3|c."""
+    if not LENIENT:
+        return parts
+    lines = [l for l in content_lines(raw) if "|" in l and l.replace(" ", "").lower() != "category|cond|days|confidence"]
+    if not lines:
+        return parts
+    p = [x.strip() for x in lines[0].split("|")]
+    if len(p) == 4 and p[0] == "NONE":
+        days = p[2] if num_ok(p[2], 1, 7) else "3"
+        conf = p[3] if num_ok(p[3], 0, 1) else "0"
+        return ["NONE", "-", days, conf]
+    return parts
+
+
+def lenient_propose_parts(raw, parts):
+    """T-M1-10 / PromisePrompts.proposeOutput: drop literal pick| prefix, join pick|cN with the next line."""
+    if not LENIENT:
+        return parts
+    lines = content_lines(raw)
+    idx = next((i for i, l in enumerate(lines) if "|" in l and l.replace(" ", "").lower() != "pick|line"), -1)
+    if idx < 0:
+        return parts
+    m = re.match(r"(?i)^pick\s*\|\s*", lines[idx])
+    if not m:
+        return [x.strip() for x in lines[idx].split("|")]
+    rest = lines[idx][m.end():].strip()
+    if "|" not in rest:
+        if idx + 1 >= len(lines) or "|" in lines[idx + 1]:
+            return parts
+        rest = rest + "|" + lines[idx + 1]
+    return [x.strip() for x in rest.split("|")]
+
+
 report = {}
 
 # ---- ping ----
@@ -111,6 +164,9 @@ for r in rows:
         refuse += 1
     line = candidate_line(raw)
     parts = [p.strip() for p in line.split("|")] if line else []
+    parts = lenient_parse_parts(raw, parts)
+    if parts:
+        line = "|".join(parts)
     ok = len(parts) == 4 and parts[0] in cats and text_ok(parts[1], 12) and num_ok(parts[2], 1, 7) and num_ok(parts[3], 0, 1)
     if ok:
         fmt += 1
@@ -174,6 +230,9 @@ for r in rows:
         refuse += 1
     line = candidate_line(raw)
     parts = [p.strip() for p in line.split("|")] if line else []
+    parts = lenient_propose_parts(raw, parts)
+    if parts:
+        line = "|".join(parts)
     ok = len(parts) == 2 and parts[0] in {"c1", "c2", "c3", "c4", "NONE"} and text_ok(parts[1], 40)
     reason = ""
     if ok:

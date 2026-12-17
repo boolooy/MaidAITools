@@ -251,6 +251,26 @@ public class PromiseIntentCheck {
         ok(PromisePrompts.PROPOSE_V1.parse("c1|" + "字".repeat(40)).isPresent() && PromisePrompts.PROPOSE_V1.parse("c1|" + "字".repeat(41)).isEmpty(), "invite capped at 40 code points");
         ok(PromisePrompts.PROPOSE_V1.parse("c1|看 https://a.b 吧").isEmpty() && PromisePrompts.PROPOSE_V1.parse("c1|好|c2").isEmpty(), "links and extra fields rejected");
 
+        // ---- T-M1-10: lenient parseOutput / proposeOutput (R-010, real deepseek-v4-flash failures) ----
+        ok(PromisePrompts.parseOutput("DO_TOGETHER|rain|3|0.95").orElseThrow().get("cond").equals("rain"), "parseOutput keeps strict result");
+        var noneDash = PromisePrompts.parseOutput("NONE|-|-|0.0").orElseThrow();
+        ok(noneDash.get("category").equals("NONE") && noneDash.get("days").equals("3") && noneDash.get("confidence").equals("0.0"), "NONE with days '-' rebuilt (eval case 24)");
+        ok(PromisePrompts.parseOutput("NONE|-|-|0.99").orElseThrow().get("confidence").equals("0.99"), "NONE with days '-' keeps confidence (eval case 25)");
+        ok(PromisePrompts.parseOutput("NONE|-|-|-").orElseThrow().get("confidence").equals("0"), "NONE with bad confidence -> 0");
+        ok(PromiseIntent.interpret(PromisePrompts.parseOutput("NONE|-|-|0.99").orElseThrow(), PLACES, ITEMS).isEmpty(), "lenient NONE still gives no draft");
+        ok(PromisePrompts.parseOutput("category|cond|days|confidence\nNONE｜-｜-｜0.5").isPresent(), "parseOutput skips echoed hint and full-width pipes");
+        ok(PromisePrompts.parseOutput("DO_TOGETHER|rain|-|0.9").isEmpty() && PromisePrompts.parseOutput("GIVE_ITEM|苹果|9|0.9").isEmpty(), "non-NONE lines are not relaxed");
+        ok(PromisePrompts.parseOutput("NONE|-|3").isEmpty() && PromisePrompts.parseOutput(null).isEmpty() && PromisePrompts.parseOutput("你好").isEmpty(), "wrong field count, null and plain text rejected");
+        ok(PromisePrompts.proposeOutput("c2|主人，一起看日出吧").orElseThrow().get("pick").equals("c2"), "proposeOutput keeps strict result");
+        var pickSame = PromisePrompts.proposeOutput("pick|c1|喂，主人，三天内带份曲奇给我，行不行？").orElseThrow();
+        ok(pickSame.get("pick").equals("c1") && pickSame.get("line").equals("喂，主人，三天内带份曲奇给我，行不行？"), "literal pick| prefix dropped (eval case)");
+        var pickNext = PromisePrompts.proposeOutput("pick|c1\n哼，主人，3天内带一份苹果给我，行不行？").orElseThrow();
+        ok(pickNext.get("pick").equals("c1") && pickNext.get("line").equals("哼，主人，3天内带一份苹果给我，行不行？"), "pick|c1 + next line combined (eval case)");
+        ok(PromisePrompts.proposeOutput("pick|line\nc3|下雨时一起看雨吧").orElseThrow().get("pick").equals("c3"), "echoed pick|line hint skipped");
+        ok(PromisePrompts.proposeOutput("PICK ｜ NONE｜今天就不约啦").orElseThrow().get("pick").equals("NONE"), "prefix is case/space/full-width tolerant");
+        ok(PromisePrompts.proposeOutput("pick|c9|超出范围").isEmpty() && PromisePrompts.proposeOutput("pick|c1|" + "字".repeat(41)).isEmpty(), "relaxed result still schema-checked");
+        ok(PromisePrompts.proposeOutput("pick|c1").isEmpty() && PromisePrompts.proposeOutput("pick|c1\nc2|别的").isEmpty() && PromisePrompts.proposeOutput("我选c1|好").isEmpty(), "no line, piped next line, or no prefix rejected");
+
         // ---- performance: likely + interpret ----
         var parsed = PromisePrompts.PARSE_V1.parse("GIVE_ITEM|红色的花|3|0.8").orElseThrow();
         int hits = 0;
@@ -263,6 +283,6 @@ public class PromiseIntentCheck {
         ok(hits == 2000, "perf loop results");
         ok(elapsedMs < 200, "1000 likely + 1000 interpret within budget (<=0.05 ms each), was " + elapsedMs + " ms");
 
-        System.out.println("PromiseIntent: " + checks + " assertions passed; text/labels/local lines, likely/sanitize, parseV1 prompt byte-exact + 1800 cap, interpret for four categories and malformed answers; 1000+1000 perf in " + String.format("%.2f", elapsedMs) + " ms");
+        System.out.println("PromiseIntent: " + checks + " assertions passed; text/labels/local lines, likely/sanitize, parseV1 prompt byte-exact + 1800 cap, interpret for four categories and malformed answers, lenient parse/propose outputs; 1000+1000 perf in " + String.format("%.2f", elapsedMs) + " ms");
     }
 }

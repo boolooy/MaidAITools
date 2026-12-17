@@ -62,7 +62,7 @@ public final class PromiseIntake {
             int timeout = Math.max(20, MaidConfig.LLM_TIMEOUT_SECONDS.get() * 20);
             var call = new LlmCall(maid.getUUID(), owner.getUUID(), "promise.parse", LlmPriority.P0_INTERACTIVE, prompt, timeout);
             MinecraftServer server = owner.server;
-            boolean sent = LlmGateway.submit(call, PromisePrompts.PARSE_V1::parse,
+            boolean sent = LlmGateway.submit(call, PromisePrompts::parseOutput,
                     parsed -> handle(server, owner.getUUID(), maid.getUUID(), parsed, places, labels),
                     () -> LOG.debug("promise parse fallback maid={}", maid.getUUID()));
             if (!sent) LOG.debug("promise parse not sent maid={}", maid.getUUID());

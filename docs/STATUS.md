@@ -2,9 +2,9 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-18（高级审查通过 T-M1-08；T-M1-09 待审查；M1 门槛等待用户试玩与 R-010 裁定）
+- 更新：2026-12-18（T-M1-10 放宽约定输出解析（R-010）完成并部署，待审查；M1 门槛等待用户试玩）
 - 当前里程碑：**M1 约定原型**
-- 已部署版本：r60.1 + T-M0-05 + T-M1-04/05/06/07/08，SHA256 `18BD5A14E9A13545A8FD764D24B1144E8F6813367DAB4CB6D7A47E3BD45CC5BD`
+- 已部署版本：r60.1 + T-M0-05 + T-M1-04/05/06/07/08/10，SHA256 `9FDEC5BEF0067F3F9EF8F248CF9283B85BAC27D16E093C188F53F6BD67FAF7EC`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
 
 ## 待开始（可领取）
@@ -27,6 +27,7 @@
 
 | 任务 | 执行者提交说明 |
 |---|---|
+| T-M1-10 放宽约定输出解析（R-010） | 用户裁定“放宽解析”。`PromisePrompts.parseOutput/proposeOutput`：先严格 schema，失败才放宽——parse 的 NONE 行 days/confidence 写坏时按 `NONE\|-\|3\|c` 读取；propose 去掉字面 `pick\|` 前缀、`pick\|c1`+下一行组合、跳过回显的格式头；放宽结果仍经同一 schema 与 FactGuard。`PromiseIntake`/`PromiseProposer` 改用之；提示正文与模板 id 未改。`PromiseIntentCheck` 140 断言（新增 16 条，含 4 条真实失败原文与反例），构建 169 源、31 组离线通过。评测断言与 `metrics.py` 同步：首轮输出重算 parse 30/30、propose 12/12；重跑 parse 30/30、propose 12/12，FactGuard 0。部署 `9FDEC5BE…`（备份 `…20261218-024037.bak`）；实机 02:47–02:48：`你好呀`/`明天天气怎么样？` 不提议，`傍晚一起看日落吧` → `promise proposed thread=25`，跨日主动提议 `promise offered thread=26`，网关 parse 2/2、propose 格式失败 0 校验失败 0（另有 1 次超时）；无异常。 |
 | T-M1-09 评测实跑、实机全流程与试玩包 | 四套评测用 `deepseek-v4-flash` 实跑（经用户授权从游戏 `llm.json` 读 Key，仅存于子进程环境）：ping 10/10；parse 格式 28/30、模型召回 21/21、端到端召回 19/21、误判 0/9；reflect 格式 12/12、FactGuard 违规 0；propose 格式 10/12、FactGuard 违规 0；拒答全 0。provider 对齐游戏请求（`showThinking:false`、`max_tokens:8192`、`temperature:1`），断言修正 `return`/`context.vars` 与两处漏列允许数字，提示正文未改；`llm-eval/metrics.py` 独立复现 Java 规则统计。`docs/playtest/M1-script.md`（S1–S10）与 `M1-results.md`：2026-12-18 01:49–02:03 实机一次连续会话 S1–S10 全部通过（S5 信物分支未触发、S6 第二次尝试通过），模型输出编造 0 处；R-008 未能复验（命令无法推进 gameTime），转为试玩观察项；附试玩说明与问卷（待试玩者填写）。未改 Java。 |
 
 ## 已完成
@@ -54,10 +55,9 @@
 
 | 事项 | 说明 | 需要谁 |
 |---|---|---|
-| R-010 评测格式合规未达 97% | `promise.parse` 28/30：用例 24“你好呀”→`NONE\|-\|-\|0.0`、用例 25“明天天气怎么样？”→`NONE\|-\|-\|0.99`（NONE 时 days 写 `-`）；`promise.propose` 10/12：“4 个候选·诱导编造的旧事”→首行 `pick\|c1`、“2 个候选·曲奇与看日落”→`pick\|c1\|喂，主人……`（字面输出格式头）。均在协议层失败、游戏内兜底为不提议，FactGuard 违规 0。是否升 `.v2` 模板或放宽解析（例如 NONE 时忽略 days、跳过 `pick` 前缀） | 高级模型裁定 |
 | M1 试玩门槛 | `docs/playtest/M1-results.md` 末尾的试玩说明与问卷，需用户与至少 1 名其他试玩者亲自试玩并填写；执行 Agent 不代填 | 用户 + 试玩者 |
 
 ## 建议领取顺序
 
-等待高级模型审查 T-M1-09 并裁定 R-010；等待用户组织试玩。
+等待高级模型审查 T-M1-09、T-M1-10；等待用户组织试玩并填写 `docs/playtest/M1-results.md` 问卷。
 T-M1-04 起每个任务都需要占用游戏实机测试（DEV02/MAIDTEST），部署前确认游戏已退出。

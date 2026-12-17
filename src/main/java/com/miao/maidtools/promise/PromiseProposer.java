@@ -117,7 +117,7 @@ public final class PromiseProposer {
         int timeout = Math.max(20, MaidConfig.LLM_TIMEOUT_SECONDS.get() * 20);
         var call = new LlmCall(m.getUUID(), ownerId, "promise.propose", LlmPriority.P2_INTROSPECTION, prompt, timeout);
         final List<PromiseCandidates.Candidate> offered = List.copyOf(candidates);
-        boolean sent = LlmGateway.submit(call, PromisePrompts.PROPOSE_V1::parse,
+        boolean sent = LlmGateway.submit(call, PromisePrompts::proposeOutput,
                 parsed -> onParsed(server, ownerId, m.getUUID(), offered, parsed, facts, watchlist),
                 () -> LOG.debug("promise propose fallback maid={}", m.getUUID()));
         if (!sent) LOG.debug("promise propose not sent maid={}", m.getUUID());
