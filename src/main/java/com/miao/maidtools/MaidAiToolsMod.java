@@ -64,8 +64,10 @@ public class MaidAiToolsMod {
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) -> {
             MiningManager.onLeave(event);
             FoodVisit.onLeave(event);
-            if(!event.getLevel().isClientSide() && event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living)
+            if(!event.getLevel().isClientSide() && event.getEntity() instanceof net.minecraft.world.entity.LivingEntity living) {
                 LifeVisits.cancel(living.getUUID());
+                PromiseRitualRunner.cancel(living.getUUID());
+            }
         });
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) -> {
             if (!event.getLevel().isClientSide && event.getEntity() instanceof EntityMaid maid) MaidSocial.stopGuide(maid);
@@ -88,6 +90,7 @@ public class MaidAiToolsMod {
         onStop("llm", LlmGateway::reset);
         onStop("promise", com.miao.maidtools.promise.PromiseIntake::reset);
         onStop("promise loop", com.miao.maidtools.promise.PromiseLoop::reset);
+        onStop("promise ritual", PromiseRitualRunner::reset);
         onStop("travel",MountedTravel::reset);
         onStop("combat", () -> CombatManager.cancelAll(reason));
         onStop("collect", () -> CollectManager.cancelAll(server, reason));
@@ -128,6 +131,10 @@ public class MaidAiToolsMod {
         try { com.miao.maidtools.promise.PromiseLoop.tick(server); }
         catch (RuntimeException ex) {
             if (server.getTickCount() - promiseWarnTick >= 200) { promiseWarnTick = server.getTickCount(); LOGGER.warn("promise loop tick failed: {}", ex.toString()); }
+        }
+        try { PromiseRitualRunner.tick(server); }
+        catch (RuntimeException ex) {
+            if (server.getTickCount() - promiseWarnTick >= 200) { promiseWarnTick = server.getTickCount(); LOGGER.warn("promise ritual tick failed: {}", ex.toString()); }
         }
         if (server.getTickCount()%60==0) SoloMineOrders.wakeWorksites(server);
         if(server.getTickCount()%20==0)FarmPlots.refresh();

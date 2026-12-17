@@ -11,7 +11,7 @@ import net.neoforged.fml.ModList;
 /** Server-side cosmetic channel. Task owners always win; no motion ever writes to the brain. */
 public final class MaidActionManager {
     private enum Source { ENVIRONMENT, COMPANION, THINKING, RESPONSE, VISIT, PREVIEW }
-    private record Active(EntityMaid maid,UUID owner,int until,Source source,MaidMotion motion) {}
+    private record Active(EntityMaid maid,UUID owner,int until,Source source,MaidMotion motion,boolean ritual) {}
     private record Conversation(Object token,int since,UUID owner) {}
     private static final Map<EntityMaid,Conversation> waiting=new java.util.WeakHashMap<>();
     private static final Map<UUID,Active> active=new HashMap<>();
@@ -21,9 +21,14 @@ public final class MaidActionManager {
         return !m.isYsmModel() && MODELS.contains(m.getModelId()) && !ModList.get().isLoaded("moreanimation");
     }
     private static boolean eligible(EntityMaid m,ServerPlayer p,Source source){
+        return eligible(m,p,source,false);
+    }
+    private static boolean eligible(EntityMaid m,ServerPlayer p,Source source,boolean ritual){
         return MaidConfig.BODY_MOTIONS.get() && (source!=Source.ENVIRONMENT || MaidConfig.ENVIRONMENT_REACTIONS.get() && MaidConfig.ENVIRONMENT_GESTURES.get())
                 && (source==Source.PREVIEW || source==Source.ENVIRONMENT || source==Source.VISIT || MaidConfig.DIALOGUE_MOTIONS.get())
-                && supported(m) && m.isOwnedBy(p) && (MaidEnvironment.canGesture(m,p) || source==Source.VISIT && LifeVisits.receiving(m,p)) && !m.swinging;
+                && supported(m) && m.isOwnedBy(p)
+                && (ritual ? MaidEnvironment.canGesture(m,p) : MaidEnvironment.canGesture(m,p) || source==Source.VISIT && LifeVisits.receiving(m,p))
+                && !m.swinging;
     }
     static boolean chosen(EntityMaid m,ServerPlayer p,String label){
         for(var motion:MaidMotion.values())if(motion.label.equals(label))
@@ -52,19 +57,30 @@ public final class MaidActionManager {
         return motion.handsFree(rightMain?main:off,rightMain?off:main);
     }
     private static boolean start(EntityMaid m,ServerPlayer p,MaidMotion motion,MaidExpression face,Source source){
+        return start(m,p,motion,face,source,null);
+    }
+    private static boolean start(EntityMaid m,ServerPlayer p,MaidMotion motion,MaidExpression face,Source source,net.minecraft.world.entity.LivingEntity partner){
+        return start(m,p,motion,face,source,partner,false);
+    }
+    private static boolean start(EntityMaid m,ServerPlayer p,MaidMotion motion,MaidExpression face,Source source,net.minecraft.world.entity.LivingEntity partner,boolean ritual){
         var old=active.get(m.getUUID());
-        if(old!=null && old.source.ordinal()>source.ordinal() || !eligible(m,p,source) || !available(m,motion)) return false;
+        if(old!=null && old.source.ordinal()>source.ordinal() || !eligible(m,p,source,ritual) || !available(m,motion)) return false;
         if(!MaidConfig.FACE_EXPRESSIONS.get())face=null;
         if(motion==null && face==null)return false;
         try {
-            MotionSignal.send(m,motion,face,source==Source.VISIT?LifeVisits.partner(m):null);
-            active.put(m.getUUID(),new Active(m,p.getUUID(),m.tickCount+(motion==null?54:motion.ticks),source,motion));
+            MotionSignal.send(m,motion,face,partner!=null?partner:source==Source.VISIT?LifeVisits.partner(m):null);
+            active.put(m.getUUID(),new Active(m,p.getUUID(),m.tickCount+(motion==null?54:motion.ticks),source,motion,ritual));
             MaidAiToolsMod.LOGGER.debug("motion start maid={} action={} face={} source={}",m.getUUID(),motion,face,source);
             return true;
         } catch(RuntimeException ex){MaidAiToolsMod.LOGGER.warn("motion send failed",ex);return false;}
     }
     static boolean visit(EntityMaid m,ServerPlayer p,MaidMotion motion,MaidExpression face){
         return start(m,p,motion,face,Source.VISIT);
+    }
+    /** Minimal T-M1-12 entry: ritual beats use VISIT priority and bind the partner to the owner. */
+    static boolean ritual(EntityMaid m,ServerPlayer p,MaidMotion motion,MaidExpression face){
+        if(m==null || p==null) return false;
+        return start(m,p,motion,face,Source.VISIT,p,true);
     }
     static void endVisit(EntityMaid m){
         var a=active.get(m.getUUID());if(a!=null && a.source==Source.VISIT)cancel(m.getUUID());
@@ -101,7 +117,7 @@ public final class MaidActionManager {
             }
             var p=server.getPlayerList().getPlayer(a.owner);
             try {
-                if(p==null || !eligible(m,p,a.source) || !available(m,a.motion)) cancel(id);
+                if(p==null || !eligible(m,p,a.source,a.ritual) || !available(m,a.motion)) cancel(id);
             } catch(RuntimeException ex) {
                 cancel(id);
                 MaidAiToolsMod.LOGGER.warn("motion interrupted maid={}",id,ex);

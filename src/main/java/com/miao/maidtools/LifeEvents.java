@@ -71,10 +71,10 @@ final class LifeEvents {
     }
     private static boolean available(EntityMaid m){
         return m.isAlive() && !m.isSleeping() && !m.isRemoved() && !m.isPassenger() && !LifeVisits.active(m)
-                && !MaidCompanions.talking(m) && !MaidActionManager.inConversation(m) && m.getChatBubbleManager().getChatBubbleDataCollection().isEmpty();
+                && !MaidCompanions.talking(m) && !MaidActionManager.inConversation(m) && m.getChatBubbleManager().getChatBubbleDataCollection().isEmpty() && !PromiseRitualRunner.active(m);
     }
     private static boolean gesture(EntityMaid m,ServerPlayer p){
-        return MaidConfig.ENVIRONMENT_GESTURES.get() && MaidEnvironment.canGesture(m,p) && !LifeVisits.active(m);
+        return MaidConfig.ENVIRONMENT_GESTURES.get() && MaidEnvironment.canGesture(m,p) && !LifeVisits.active(m) && !PromiseRitualRunner.active(m);
     }
     private static List<EntityMaid> witnesses(ServerLevel level,LivingEntity entity,UUID owner){
         var list=new ArrayList<>(level.getEntitiesOfClass(EntityMaid.class,entity.getBoundingBox().inflate(12),

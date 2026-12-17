@@ -94,7 +94,7 @@ final class LifeDirector {
         var actions=new ArrayList<>(List.of("说话","安静"));
         if(idle){actions.addAll(List.of("点头","歪头"));actions.addAll(List.of(extra));}
         return ask(p,m,scene,fact+(idle?"。目前空闲":"。此刻只能说话或安静"),fallback,actions,
-                ()->MaidConfig.ENVIRONMENT_REACTIONS.get() && !LifeVisits.active(m) && valid.getAsBoolean(),
+                ()->MaidConfig.ENVIRONMENT_REACTIONS.get() && !LifeVisits.active(m) && !PromiseRitualRunner.active(m) && valid.getAsBoolean(),
                 action->MaidActionManager.chosen(m,p,action));
     }
 }

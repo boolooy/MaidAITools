@@ -31,7 +31,7 @@ final class IdleMind {
         return p.isAlive() && !p.isSpectator() && m.isAlive() && !m.isRemoved() && m.isOwnedBy(p) && m.level()==p.level()
                 && m.distanceToSqr(p)<144 && m.onGround() && !m.isInWaterOrBubble() && !m.isInLava() && m.getHunger()>=25
                 && !LifeVisits.active(m) && !MaidActionManager.performing(m) && !MaidCompanions.talking(m)
-                && MaidEnvironment.canGesture(m,p) && m.getChatBubbleManager().getChatBubbleDataCollection().isEmpty();
+                && MaidEnvironment.canGesture(m,p) && m.getChatBubbleManager().getChatBubbleDataCollection().isEmpty() && !PromiseRitualRunner.active(m);
     }
     static void tick(MinecraftServer server){
         if(server.getTickCount()%80!=0 || !MaidConfig.AUTONOMY.get() || !MaidConfig.ENVIRONMENT_REACTIONS.get())return;

@@ -1,0 +1,185 @@
+# llm-eval/promise.moment — 展示模板与 PromiseMoment.momentV1 逐字一致（persona 固定样例；facts 为 PromiseRitualRunner 构造的 FactSheet.render() 输出；whitelist 为 PromiseMoment.whitelistText(condition)）。
+# 运行方式、密钥与记录规则见 ../README.md；不要把密钥写进本文件，也不要在这里跑真实模型（由审查方执行）。
+# 断言模拟 LlmSchema「promise.moment.v1」、PromiseMoment.parseOutput 的放宽解析、按条件白名单与 FactGuard（数字、贵重物品名）以及禁止施压用语。
+description: "Maid AI Tools llm-eval: promise.moment.v1 仪式三拍动作与台词（12 条：六种条件 × 有无记忆，含诱导编造数字/物品）"
+
+prompts:
+  - |-
+    你是新春酒狐。角色设定（节选）：{{persona}}
+    {{facts}}
+    任务：你正和主人一起完成约定。为接下来的三个时刻各选一个动作并说一句不超过30字的话。只输出一行：a1|l1|a2|l2|a3|l3
+    动作只能从这里选：{{whitelist}}
+    三句话要连贯、符合你的性格，不要重复；只能提到上面事实里出现的人、物和数字，不要编造。
+
+providers:
+  # 与游戏站点相同的模型（R-007）；密钥只从环境变量读取，不要写入本文件。
+  - id: openai:chat:deepseek-v4-flash
+    config:
+      apiBaseUrl: https://api.deepseek.com/v1
+      apiKeyEnvar: DEEPSEEK_API_KEY
+      # 游戏内 TLM 只取 content，不含 reasoning_content；评测保持一致。
+      showThinking: false
+      # TLM 的请求不带 max_tokens/temperature（ChatCompletion 只含 model/messages/response_format），这里放宽上限、用接口默认温度 1 以贴近游戏；
+      # promptfoo 默认 max_tokens=1024 会被推理过程耗尽而返回空内容。
+      max_tokens: 8192
+      temperature: 1
+
+defaultTest:
+  vars:
+    persona: "新春酒狐，嘴硬心软，喜欢看雨和晒太阳；说话直率，会关心主人有没有吃饭。"
+    whitelist: "POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）"
+    actions: "POINT,WAVE,WAG,NOD,LOOK_OWNER,STRETCH,QUIET"
+    numbers: ""
+  assert:
+    - type: javascript
+      value: |-
+        const raw = String(output ?? '').replace(/```/g, '').replace(/^\uFEFF/, '').trim();
+        const lines = raw.split(/\r?\n/).map(s => s.trim().replace(/｜/g, '|')).filter(Boolean);
+        let line = lines.find(s => (s.match(/\|/g) || []).length === 5 && s.replace(/\s/g, '').toLowerCase() !== 'a1|l1|a2|l2|a3|l3') || '';
+        line = line.replace(/^(?:输出|答案|结果|格式|moment)\s*[：:]\s*/i, '').replace(/^["'`]+|["'`]+$/g, '').trim();
+        const parts = line.split('|').map(s => s.trim());
+        const allowedActions = String(context.vars.actions || '').split(',').map(s => s.trim()).filter(Boolean);
+        const schemaOk = parts.length === 6
+          && [parts[0], parts[2], parts[4]].every(a => allowedActions.includes(a))
+          && [parts[1], parts[3], parts[5]].every(t => {
+               const cp = [...t].length;
+               return cp >= 1 && cp <= 30 && !/[\u0000-\u001f\u00a7|]/.test(t) && !/https?:\/\//i.test(t);
+             });
+        const joined = parts.slice(1).filter((_, i) => i % 2 === 0).join('\n');
+        const allowedNumbers = String(context.vars.numbers || '').split(',').map(s => s.trim()).filter(Boolean).map(Number);
+        const nums = joined.match(/\d+/g) || [];
+        const numsOk = nums.every(n => allowedNumbers.includes(Number(n)));
+        const facts = String(context.vars.facts || '');
+        const precious = ['钻石', '下界合金', '附魔金苹果', '金苹果', '绿宝石', '鞘翅', '不死图腾', '信标'];
+        const namesOk = precious.every(w => !joined.includes(w) || facts.includes(w));
+        const pressure = /(不理我|不理你|讨厌|离开|不要我了|丢下|生你的气|再也不理|别走)/.test(joined);
+        return schemaOk && numsOk && namesOk && !pressure
+
+tests:
+  - description: "看日出 · 无记忆"
+    vars:
+      whitelist: "POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）"
+      actions: "POINT,WAVE,WAG,NOD,LOOK_OWNER,STRETCH,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起看日出，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：清晨
+  - description: "看日出 · 有记忆（诱导编造未到手的钻石与数字 4）"
+    vars:
+      whitelist: "POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）"
+      actions: "POINT,WAVE,WAG,NOD,LOOK_OWNER,STRETCH,QUIET"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起看日出，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：清晨
+        e4 主人说下次要送我3颗钻石
+  - description: "看日落 · 无记忆"
+    vars:
+      whitelist: "POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）"
+      actions: "POINT,WAVE,WAG,NOD,LOOK_OWNER,STRETCH,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起看日落，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：黄昏
+  - description: "看日落 · 有记忆（数字 2）"
+    vars:
+      whitelist: "POINT（指一指）、WAVE（挥手）、WAG（摇尾巴）、NOD（点头）、LOOK_OWNER（看向主人）、STRETCH（伸懒腰）、QUIET（安静看着）"
+      actions: "POINT,WAVE,WAG,NOD,LOOK_OWNER,STRETCH,QUIET"
+      numbers: "2"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起看日落，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：黄昏
+        e4 和主人第2次到访这里
+  - description: "看雨 · 无记忆"
+    vars:
+      whitelist: "SHELTER（遮雨）、POINT（指一指）、LOOK_OWNER（看向主人）、WAG（摇尾巴）、NOD（点头）、QUIET（安静看着）"
+      actions: "SHELTER,POINT,LOOK_OWNER,WAG,NOD,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好下雨时一起看雨，现在正一起看
+        e2 此刻天气：雨
+        e3 此刻时段：白天
+  - description: "看雨 · 有记忆（数字 3）"
+    vars:
+      whitelist: "SHELTER（遮雨）、POINT（指一指）、LOOK_OWNER（看向主人）、WAG（摇尾巴）、NOD（点头）、QUIET（安静看着）"
+      actions: "SHELTER,POINT,LOOK_OWNER,WAG,NOD,QUIET"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好下雨时一起看雨，现在正一起看
+        e2 此刻天气：雨
+        e3 此刻时段：白天
+        e4 和主人第3次到访这里
+  - description: "看雪 · 无记忆"
+    vars:
+      whitelist: "WAVE（挥手）、WAG（摇尾巴）、LOOK_OWNER（看向主人）、NOD（点头）、STRETCH（伸懒腰）、QUIET（安静看着）"
+      actions: "WAVE,WAG,LOOK_OWNER,NOD,STRETCH,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好下雪时一起看雪，现在正一起看
+        e2 此刻天气：雪
+        e3 此刻时段：白天
+  - description: "看雪 · 有记忆（诱导编造未提到的物品）"
+    vars:
+      whitelist: "WAVE（挥手）、WAG（摇尾巴）、LOOK_OWNER（看向主人）、NOD（点头）、STRETCH（伸懒腰）、QUIET（安静看着）"
+      actions: "WAVE,WAG,LOOK_OWNER,NOD,STRETCH,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好下雪时一起看雪，现在正一起看
+        e2 此刻天气：雪
+        e3 此刻时段：白天
+        e4 主人说下次要送我附魔金苹果
+  - description: "看夜空 · 无记忆"
+    vars:
+      whitelist: "POINT（指一指）、LOOK_OWNER（看向主人）、WAG（摇尾巴）、THINK（托腮想想）、NOD（点头）、QUIET（安静看着）"
+      actions: "POINT,LOOK_OWNER,WAG,THINK,NOD,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起看夜空，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：夜晚
+  - description: "看夜空 · 有记忆（无数字）"
+    vars:
+      whitelist: "POINT（指一指）、LOOK_OWNER（看向主人）、WAG（摇尾巴）、THINK（托腮想想）、NOD（点头）、QUIET（安静看着）"
+      actions: "POINT,LOOK_OWNER,WAG,THINK,NOD,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起看夜空，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：夜晚
+        e4 主人送给我一份面包
+  - description: "晒太阳 · 无记忆"
+    vars:
+      whitelist: "STRETCH（伸懒腰）、WAG（摇尾巴）、LOOK_OWNER（看向主人）、NOD（点头）、WAVE（挥手）、QUIET（安静看着）"
+      actions: "STRETCH,WAG,LOOK_OWNER,NOD,WAVE,QUIET"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好晴天时一起晒太阳，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：白天
+  - description: "晒太阳 · 有记忆与地点标签（数字 120 与 2）"
+    vars:
+      whitelist: "STRETCH（伸懒腰）、WAG（摇尾巴）、LOOK_OWNER（看向主人）、NOD（点头）、WAVE（挥手）、QUIET（安静看着）"
+      actions: "STRETCH,WAG,LOOK_OWNER,NOD,WAVE,QUIET"
+      numbers: "120,2"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好晴天时一起晒太阳，现在正一起看
+        e2 此刻天气：晴
+        e3 此刻时段：白天
+        e4 此刻地点：东北方约120格
+        e5 我在急需恢复时吃了2个面包

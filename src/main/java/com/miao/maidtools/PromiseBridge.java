@@ -152,6 +152,32 @@ public final class PromiseBridge {
         return MaidActionManager.chosen(m, p, action);
     }
 
+    /** Forwarding entry for promise code: start a DO_TOGETHER ritual (plan is reserved, currently null). */
+    public static boolean ritualStart(EntityMaid maid, ServerPlayer owner, int threadId,
+                                      com.miao.maidtools.promise.PromiseCondition condition, String plan, String trigger) {
+        return PromiseRitualRunner.start(maid, owner, threadId, condition, plan, trigger);
+    }
+
+    public static boolean ritualActive(EntityMaid maid) {
+        return PromiseRitualRunner.active(maid);
+    }
+
+    public static boolean ritualFree(EntityMaid maid, ServerPlayer owner) {
+        return PromiseRitualRunner.free(maid, owner);
+    }
+
+    /** Owner spoke a NO phrase while a ritual is running. */
+    public static boolean ritualDismiss(EntityMaid maid, String reason) {
+        return PromiseRitualRunner.dismiss(maid, reason);
+    }
+
+    /** Short local celebration after GO_PLACE / WAIT_RETURN / GIVE_ITEM are kept (no bubble, no LLM). */
+    public static void celebrate(EntityMaid maid, ServerPlayer owner, int threadId,
+                                 com.miao.maidtools.promise.PromiseCategory category,
+                                 com.miao.maidtools.promise.PromiseCondition condition) {
+        PromiseRitualRunner.celebrate(maid, owner, threadId, category, condition);
+    }
+
     public static String itemName(String itemId) {
         if (itemId == null || itemId.isBlank()) return "";
         ResourceLocation rl = ResourceLocation.tryParse(itemId);

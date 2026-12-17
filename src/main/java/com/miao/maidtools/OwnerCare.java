@@ -45,7 +45,7 @@ final class OwnerCare {
                 && !BusyRegistry.isBusy(maid.getUUID()) && maid.getTarget() == null
                 && !LifeVisits.active(maid) && !MaidActionManager.visitBlocked(maid)
                 && !MaidCompanions.talking(maid) && !MaidActionManager.inConversation(maid)
-                && !LifeDirector.waiting(maid);
+                && !LifeDirector.waiting(maid) && !PromiseRitualRunner.active(maid);
     }
 
     /** A wish is mentioned once, only when she is idle and the owner is close enough to hear it. */

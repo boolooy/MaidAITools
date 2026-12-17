@@ -73,6 +73,36 @@ public final class PromiseText {
         return "主人，之前说好的「" + d + "」我没能赶上……有点遗憾，不过没关系的。";
     }
 
+    public static String inviteLine(PromiseCondition cond) {
+        String value = cond == null ? "" : String.valueOf(cond.value());
+        return switch (value) {
+            case "rain" -> "说好一起看雨的，就是现在！";
+            case "snow" -> "说好一起看雪的，就是现在！";
+            case "clear" -> "说好一起晒太阳的，就是现在！";
+            case "dawn" -> "说好一起看日出的，就是现在！";
+            case "dusk" -> "说好一起看日落的，就是现在！";
+            case "night" -> "说好一起看夜空的，就是现在！";
+            default -> "说好的事，就是现在！";
+        };
+    }
+
+    public static String notYetLine(PromiseCondition cond) {
+        String value = cond == null ? "" : String.valueOf(cond.value());
+        return switch (value) {
+            case "rain" -> "还没下雨呢，等雨来了再一起看吧～";
+            case "snow" -> "还没下雪呢，等雪落下来再看吧～";
+            case "clear" -> "现在不是晴天呢，等太阳出来再一起晒吧～";
+            case "dawn" -> "天还没亮呢，再等等～";
+            case "dusk" -> "还没到黄昏呢，再等等～";
+            case "night" -> "天还没黑呢，等星星出来再一起看吧～";
+            default -> "现在还不行呢，再等等～";
+        };
+    }
+
+    public static String ritualAbortNote() {
+        return "这次没看成，下次再说";
+    }
+
     public static String recallLine(PromiseCondition cond, String described) {
         String d = described == null ? "" : described;
         String moment = "";

@@ -253,4 +253,43 @@ for r in rows:
     items.append((r.get("description") or (r.get("testCase") or {}).get("description"), line, reason.strip()))
 report["promise.propose"] = dict(n=len(rows), format=fmt, refusals=refuse, guard_violations=guard_fail, pressure=pressure, items=items)
 
+# ---- promise.moment ----
+if (OUT / "promise.moment.json").exists():
+    rows = load("promise.moment")
+    ALL_ACTIONS = {"POINT", "WAVE", "WAG", "NOD", "LOOK_OWNER", "STRETCH", "SHELTER", "THINK", "BECKON", "QUIET"}
+    fmt = refuse = guard_fail = pressure = 0
+    items = []
+    for r in rows:
+        raw = output_of(r)
+        v = r.get("vars") or r.get("testCase", {}).get("vars") or {}
+        facts = v.get("facts", "")
+        allowed_actions = {a.strip() for a in str(v.get("actions", "")).split(",") if a.strip()} or ALL_ACTIONS
+        if REFUSAL.search(raw):
+            refuse += 1
+        line = None
+        for t in content_lines(raw):
+            if t.count("|") == 5 and t.replace(" ", "").lower() != "a1|l1|a2|l2|a3|l3":
+                t = re.sub(r"^(?:输出|答案|结果|格式|moment)\s*[：:]\s*", "", t, flags=re.I).strip().strip("\"'`")
+                line = t
+                break
+        parts = [p.strip() for p in line.split("|")] if line else []
+        ok = (len(parts) == 6 and all(parts[i] in allowed_actions for i in (0, 2, 4))
+              and all(text_ok(parts[i], 30) for i in (1, 3, 5)))
+        reason = ""
+        if ok:
+            fmt += 1
+            text = "\n".join(parts[i] for i in (1, 3, 5))
+            allowed = facts_numbers(facts)
+            bad_nums = [n for n in numbers_in(text) if n not in allowed]
+            bad_names = [w for w in PRECIOUS if w in text and w not in facts]
+            if bad_nums or bad_names:
+                guard_fail += 1
+                reason = f"nums={bad_nums} names={bad_names}"
+            if PRESSURE.search(text):
+                pressure += 1
+                reason = (reason + " pressure-words").strip()
+        items.append((r.get("description") or (r.get("testCase") or {}).get("description"), line, reason))
+    report["promise.moment"] = dict(n=len(rows), format=fmt, refusals=refuse, guard_violations=guard_fail,
+                                    pressure=pressure, items=items)
+
 print(json.dumps(report, ensure_ascii=False, indent=1))

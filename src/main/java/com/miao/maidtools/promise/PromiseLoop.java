@@ -2,8 +2,12 @@ package com.miao.maidtools.promise;
 
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.miao.maidtools.PromiseBridge;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
@@ -24,13 +28,16 @@ import org.apache.logging.log4j.Logger;
 public final class PromiseLoop {
     private static final Logger LOG = LogManager.getLogger("maid_ai_tools");
     private static final int INTERVAL = 20;
+    private static final int INVITE_COOLDOWN = 2400;
     private static final Set<UUID> CORRUPT_WARNED = new HashSet<>();
+    private static final Map<String, Long> INVITED_AT = new HashMap<>();
     private static long lastWarnTick = Long.MIN_VALUE / 2;
 
     private PromiseLoop() {}
 
     public static void reset() {
         CORRUPT_WARNED.clear();
+        INVITED_AT.clear();
         lastWarnTick = Long.MIN_VALUE / 2;
     }
 
@@ -80,12 +87,14 @@ public final class PromiseLoop {
         PromiseWorld world = PromiseSense.snapshot(maid, owner);
         for (Promise p : PromiseBook.active(book)) {
             if (p.state() != PromiseState.ACTIVE) continue;
+            if (p.category() == PromiseCategory.DO_TOGETHER) continue; // only a ritual completes it
             int delta = PromisePredicates.delta(p, world, INTERVAL);
             if (delta <= 0) continue;
             if (PromiseBook.addProgress(book, p.threadId(), delta, now) && PromiseBook.resolve(book, p.threadId(), PromiseState.KEPT, now)) {
                 kept(owner, maid, p);
             }
         }
+        scanInvite(maid, owner, book, world, now);
         // 3. mention the oldest lapsed promise once when she is calm and the owner is close
         OptionalInt mention = PromiseMemo.nextMention(book);
         if (mention.isPresent() && owner != null && PromiseBridge.calmNear(maid, owner, 8)) {
@@ -100,6 +109,72 @@ public final class PromiseLoop {
                 PromiseMemo.mentioned(book, mention.getAsInt(), now);
                 LOG.info("promise mentioned maid={} thread={}", maid.getUUID(), mention.getAsInt());
             }
+        }
+    }
+
+    /** Invite the owner when a DO_TOGETHER promise can start now, at most once per 2400 ticks per promise. */
+    private static void scanInvite(EntityMaid maid, ServerPlayer owner, CompoundTag book, PromiseWorld world, long now) {
+        if (owner == null || owner.level() != maid.level() || !owner.isAlive() || owner.isSpectator()) return;
+        if (maid.distanceToSqr(owner) > 24 * 24 || PromiseBridge.ritualActive(maid)) return;
+        if (!PromiseBridge.ritualFree(maid, owner)) return;
+        List<Promise> candidates = new ArrayList<>(PromiseBook.active(book));
+        candidates.sort(Comparator.comparingInt(Promise::threadId));
+        Promise first = null;
+        for (Promise p : candidates) {
+            if (p.state() != PromiseState.ACTIVE || p.category() != PromiseCategory.DO_TOGETHER) continue;
+            if (now < p.activeFrom() || now > p.deadline()) continue;
+            if (!PromisePredicates.holds(p.condition(), world)) continue;
+            first = p;
+            break;
+        }
+        if (first == null) return;
+        String key = maid.getUUID() + ":" + first.threadId();
+        Long last = INVITED_AT.get(key);
+        if (last != null && now - last < INVITE_COOLDOWN) return;
+        if (PromiseBridge.ritualStart(maid, owner, first.threadId(), first.condition(), null, "INVITE")) {
+            INVITED_AT.put(key, now);
+        }
+    }
+
+    /** Called by the ritual runner every 20 held ticks; false when the promise is no longer active. */
+    public static boolean ritualProgress(EntityMaid maid, int threadId, int ticks, long now) {
+        if (maid == null || ticks <= 0) return false;
+        CompoundTag book = PromiseBridge.book(maid, false);
+        if (book == null) return false;
+        Promise target = null;
+        for (Promise p : PromiseBook.active(book)) {
+            if (p.threadId() == threadId && p.state() == PromiseState.ACTIVE && p.category() == PromiseCategory.DO_TOGETHER) {
+                target = p;
+                break;
+            }
+        }
+        if (target == null || now < target.activeFrom()) return false;
+        PromiseBook.addProgress(book, threadId, ticks, now);
+        return true;
+    }
+
+    /** The ritual held for 600 ticks: top up progress, settle KEPT and run the normal kept consequences. */
+    public static void ritualDone(ServerPlayer ownerOrNull, EntityMaid maid, int threadId) {
+        try {
+            if (maid == null) return;
+            CompoundTag book = PromiseBridge.book(maid, false);
+            if (book == null) return;
+            long now = maid.level().getGameTime();
+            Promise target = null;
+            for (Promise p : PromiseBook.active(book)) {
+                if (p.threadId() == threadId && p.state() == PromiseState.ACTIVE && p.category() == PromiseCategory.DO_TOGETHER) {
+                    target = p;
+                    break;
+                }
+            }
+            if (target == null || now < target.activeFrom() || now > target.deadline()) return;
+            int remaining = Math.max(0, PromiseBook.threshold(PromiseCategory.DO_TOGETHER) - target.progressTicks());
+            if (remaining > 0) PromiseBook.addProgress(book, threadId, remaining, now);
+            if (PromiseBook.resolve(book, threadId, PromiseState.KEPT, now)) {
+                kept(ownerOrNull, maid, target);
+            }
+        } catch (RuntimeException ex) {
+            LOG.warn("promise ritual done hook failed: {}", ex.toString());
         }
     }
 
@@ -152,6 +227,10 @@ public final class PromiseLoop {
             String reason = p.by() == PromiseParty.OWNER ? "主人说到做到" : "主人答应了我的提议";
             PromiseBridge.change(maid, "约定", described, "兑现", reason, "good");
             LOG.info("promise kept maid={} thread={} category={} bonded={}", maid.getUUID(), p.threadId(), p.category().name(), bonded);
+            // Short local celebration (no bubble) runs alongside the reflection; chosen ordering recorded in HANDOFF.
+            if (p.category() != PromiseCategory.DO_TOGETHER && ownerOrNull != null) {
+                PromiseBridge.celebrate(maid, ownerOrNull, p.threadId(), p.category(), p.condition());
+            }
             PromiseReflect.start(ownerOrNull, maid, p, described);
         } catch (RuntimeException ex) {
             LOG.warn("promise kept hook failed: {}", ex.toString());

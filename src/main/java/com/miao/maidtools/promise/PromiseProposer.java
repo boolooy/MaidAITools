@@ -63,6 +63,7 @@ public final class PromiseProposer {
         UUID ownerId = m.getOwnerUUID();
         ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
         if (owner == null || owner.level() != m.level() || !owner.isAlive() || owner.isSpectator()) return;
+        if (PromiseBridge.ritualActive(m)) return;
         CompoundTag book = PromiseBridge.book(m, false);
         if (book == null) return;
         List<Promise> open = PromiseBook.active(book);

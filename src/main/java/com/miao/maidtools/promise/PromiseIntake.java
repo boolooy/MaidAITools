@@ -49,17 +49,58 @@ public final class PromiseIntake {
             if (owner == null || maid == null || raw == null || !maid.isOwnedBy(owner)) return;
             PromiseReply.Kind kind = PromiseReply.classify(raw);
             if (kind != PromiseReply.Kind.NONE) {
+                boolean ritual = PromiseBridge.ritualActive(maid);
                 Optional<String> reply = PromiseCommands.answer(owner, maid, kind == PromiseReply.Kind.YES);
+                if (kind == PromiseReply.Kind.NO && ritual) PromiseBridge.ritualDismiss(maid, "declined");
                 if (reply.isPresent()) {
                     PromiseBridge.tell(owner, reply.get());
                     LOG.info("promise spoken answer maid={} kind={}", maid.getUUID(), kind.name());
                     return;
                 }
+                if (kind == PromiseReply.Kind.NO && ritual) return;
             }
         } catch (RuntimeException ex) {
             LOG.warn("promise listen failed: {}", ex.toString());
         }
+        if (handleRitualCall(owner, maid, raw)) return;
         observe(owner, maid, raw);
+    }
+
+    /** Owner asks to do a DO_TOGETHER promise now; a hit never reaches promise.parse. */
+    private static boolean handleRitualCall(ServerPlayer owner, EntityMaid maid, String raw) {
+        try {
+            if (raw == null || owner == null || maid == null) return false;
+            CompoundTag book = PromiseBridge.book(maid, false);
+            if (book == null) return false;
+            long now = maid.level().getGameTime();
+            PromiseWorld world = PromiseSense.snapshot(maid, owner);
+            List<Promise> active = PromiseRitualCall.activeTogether(book, world, now);
+            if (active.isEmpty()) return false;
+            List<Promise> startable = new ArrayList<>();
+            for (Promise p : active) if (PromiseRitualCall.canStart(p, world, now)) startable.add(p);
+            boolean single = startable.size() == 1;
+            for (Promise p : startable) {
+                if (!PromiseRitualCall.matches(raw, p.condition(), single)) continue;
+                PromiseBridge.ritualStart(maid, owner, p.threadId(), p.condition(), null, "OWNER");
+                return true;
+            }
+            for (Promise p : active) {
+                boolean hit = PromiseRitualCall.matches(raw, p.condition(), false)
+                        || active.size() == 1 && PromiseRitualCall.shortStart(raw);
+                if (!hit) continue;
+                if (!PromisePredicates.holds(p.condition(), world)) {
+                    String line = PromiseText.notYetLine(p.condition());
+                    if (!PromiseBridge.bubble(maid, line)) {
+                        PromiseBridge.tell(owner, "[" + maid.getName().getString() + "] " + line);
+                    }
+                }
+                return true;
+            }
+            return false;
+        } catch (RuntimeException ex) {
+            LOG.warn("promise ritual call failed: {}", ex.toString());
+            return false;
+        }
     }
 
     /** Observe an owner chat line addressed to her maid. Never throws and never alters the original chat. */
