@@ -87,6 +87,26 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - 测试：`PromiseCheck` 190 断言（≥35），覆盖行为 1–11、边界 1–3 及性能；全量 26 组通过；1000 次混合操作平均 0.033–0.048 ms（<0.05 ms）。
 - 结论：接受，移入已完成；T-M1-02、T-M1-03 依赖解除。
 
+### T-M1-00 FactGuard 加固 — 通过（2026-12-17）
+
+- 审查依据：提交 `8f9481d`；仅改 `llm/FactSheet.java`、`llm/FactGuard.java`、`FactGuardCheck.java` 与 STATUS/HANDOFF/REVIEW，公共签名未变（`asciiDigits` 包内可见）。
+- 行为核对：数字收集与检查都在归一后的文本上匹配 `\d+`（全角及其他 Unicode 十进制数字→ASCII，无法转换的跳过，18 位上限保留，超长即 `unlisted number`）；名字覆盖改为把更长且包含观察词的白名单名替换为占位符（避免拼接产生假匹配）后再判断剩余文本是否含观察词。抽查 `FactGuardCheck` 新增 18 断言覆盖 R-005/R-006 的正反例与混写、溢出、双长名；原 70 断言未改动、全部通过。
+- 测试：`FactGuardCheck` 88 断言；全量 28 组通过。R-005、R-006 结案。结论：接受，移入已完成。
+
+### T-M1-02 兑现谓词与附属记忆 — 通过（2026-12-17）
+
+- 审查依据：提交 `7c9cc41`；仅新增 `PromiseWorld`、`PromisePredicates`、`PromiseMemo` 及 `PromisePredicateCheck`、`PromiseMemoCheck` 与 STATUS/HANDOFF，未改已有文件；仅 import `java.*` 与 `net.minecraft.nbt.*`。
+- 契约核对：`javap` 确认 `PromiseWorld` 五个组件、`PromisePredicates.timeOf/holds/delta`、`PromiseMemo` 的 14 个静态方法与 `Echo`/`EchoEntry` 同 ARCHITECTURE §4.4。行为抽查：`timeOf` 非负取模与四段边界；`delta` 只看条件与快照（GIVE_ITEM 恒 0，WAIT_RETURN 两阶段，非正间隔为 0）；`PromiseMemo` 数据在 `book.promiseMemo`（v:1），KEEPSAKE 上限 4、总数上限 8 且先删非 KEEPSAKE，`recallReady` 精确匹配条件并取最早，冷却/名额/提及队列/续约窗口按任务实现，null book 的写操作安全返回，`v>1` 写入零改动。
+- 测试：两 Check 共 35+65 断言（≥20/≥30），含 NbtIo 往返与 1000 次 delta+recallReady ≤20ms。结论：接受，移入已完成；T-M1-03 的依赖至此均已通过。
+
+### T-M1-03 文本、预筛与解析模板 — 通过（2026-12-17）
+
+- 审查依据：提交 `43606b8`；仅新增 `PromiseText`、`PromiseIntent`、`PromisePrompts`、`PromiseIntentCheck`、`llm-eval/promise.parse/promptfooconfig.yaml`，修改 `llm-eval/README.md` 与 REVIEW/STATUS/HANDOFF，未改已有 Java 文件。
+- 契约与行为：`describe`/`withDays`/`placeLabel`/本地台词符合任务第 1–3 条（八方位按 atan2 边界，距离四舍五入到 10，零向量为“附近”，负计数夹 0，不含坐标）；`likely` 17 个关键词、`---` 前缀判否、清理后 2–96 码点；`sanitize` 去控制字符/`§`/链接、循环去 `---`/`--`/`/`、截断 96 码点；`interpret` 对 NONE/未知类别/置信度 <0.7/days 越界/映射失败一律 empty，映射后经 `PromiseCondition.parse`+`fits`；`PARSE_V1` 四字段与任务一致。
+- 模板核对：用脚本从任务文件提取模板块并与 `parseV1` 输出逐字比较（相等，509 码点）；YAML 提示与 Java 输出（含 `{{utterance}}`）逐字相等（514 码点），30 条用例（真约定 21、非约定 9，四类各 ≥4）；`promptfoo validate config` 通过；临时 echo provider 试跑证实断言可执行（0 错误）；provider 已设为与游戏一致的 `deepseek-v4-flash`。真实模型未评测已如实记录（T-M1-09）。
+- 备注（非阻塞）：`likely` 对超长原话先截断再判断，关键词若在 96 码点之后不会被看到（符合“清理后长度”定义）；`GIVE_ITEM` 依赖物品名映射，映射失败即不提议（符合任务要求，代价是别名可能漏提议，可在实机观察）。
+- 测试：`PromiseIntentCheck` 91 断言（≥35）；全量 29 组通过。结论：接受，移入已完成；T-M1-04 依赖 T-M1-02、T-M1-03 均已审查通过。
+
 （M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
 ### 模型评测
@@ -105,7 +125,7 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | R-002 | 调查 | TLM JAR 补丁内容未复查（TD-3） | 中 | 发布前 |
 | R-003 | 调查 | 未做多人/专用服务器测试（TD-4） | 中 | 发布前 |
 | R-004 | r60 | 回礼递交、主动心愿、安静陪伴无实机成功证据 | 中 | 已解决（T-M0-01） |
-| R-005 | M0 审查 | `FactGuard`/`FactSheet` 只识别 ASCII 数字，全角数字绕过检查 | 中 | 待审查（T-M1-00） |
-| R-006 | M0 审查 | `FactGuard` 长名覆盖短名时未按出现位置判断，独立短名被放过 | 中 | 待审查（T-M1-00） |
-| R-007 | M0 审查 | 评测配置模型与游戏站点不一致，且尚未实跑 | 中 | T-M1-08 前 |
+| R-005 | M0 审查 | `FactGuard`/`FactSheet` 只识别 ASCII 数字，全角数字绕过检查 | 中 | 已解决（T-M1-00，`8f9481d`） |
+| R-006 | M0 审查 | `FactGuard` 长名覆盖短名时未按出现位置判断，独立短名被放过 | 中 | 已解决（T-M1-00，`8f9481d`） |
+| R-007 | M0 审查 | 评测配置模型与游戏站点不一致，且尚未实跑 | 中 | promise.parse 配置已对齐模型；全部评测实跑待 T-M1-09 |
 | R-008 | M0 审查 | 安静陪伴“同游戏日不重复”未跨日实机复验 | 低 | T-M1-08 实机时顺带 |
