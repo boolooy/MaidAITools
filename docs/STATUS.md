@@ -2,9 +2,9 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-17（T-M1-07 代码完成、离线通过并已部署；实机验证因桌面被其他全屏游戏占用而暂停）
+- 更新：2026-12-17（执行 Agent 完成 T-M1-07 实机验证，待审查）
 - 当前里程碑：**M1 约定原型**
-- 已部署版本：r60.1 + T-M0-05 + T-M1-04/05/06/07（T-M1-07 实机未验），SHA256 `B665DEC2A4274D72745EF2E0EA5810A9306A0824A950252FCCB857C678C9DA38`
+- 已部署版本：r60.1 + T-M0-05 + T-M1-04/05/06/07，SHA256 `924D8B7F236577217E629BF08F964B4394291147B0A9CA13BE07B56BE8EBF82D`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
 
 ## 待开始（可领取）
@@ -21,13 +21,13 @@
 
 ## 进行中
 
-| 任务 | 已完成 | 未完成 |
-|---|---|---|
-| T-M1-07 女仆主动提议 | `PromiseCandidates`/`PromiseProposer`/`PromiseCandidateCheck`（54 断言）、`PROPOSE_V1`/`proposeV1`、`PromiseCommands` 婉拒分支、tick 接线、`llm-eval/promise.propose`（12 条，validate 与逐字比对通过）；构建 168 源、30 组离线全部通过；已部署 `B665DEC2…`；代码已提交 | **实机验证未做**（见阻塞）：主动提议 `[CHAT]` 行、`---约定-` 婉拒后变化页“婉拒（不扣关系）”、同日不再提同类的观察时长 |
+（无）
 
 ## 待审查
 
-（无）
+| 任务 | 执行者提交说明 |
+|---|---|
+| T-M1-07 女仆主动提议 | 代码提交 `40e99a4` + 修复 `3f002c1` + 实机证据文档：`PromiseCandidates`（四来源候选、权重、`numbersIn`）、`PromiseProposer`（每 200 tick、每日一次、8 格平静、当天偏移、P2 `promise.propose` + FactGuard）、`PROPOSE_V1`/`proposeV1`、`PromiseCommands` 婉拒分支（MAID 约定→冷却 24000 tick + 变化账本“婉拒 · 主人很坦白地拒绝了（不扣关系）”）、tick/reset 接线；`PromiseCandidateCheck` 58 断言，`PromiseIntentCheck` 125 断言；`llm-eval/promise.propose` 12 条（validate 与逐字比对通过，模型未实跑）；构建 168 源、30 组离线通过；已部署 SHA256 `924D8B7F…`；实机（16:37–16:41，DEV02/MAIDTEST）：`/time add 24000`+`/time add 7000` 后 `promise offered … thread=15 category=GO_PLACE cond=place:1934539` 与聊天邀请行；`---约定- 新春酒狐` → “好的，这次就不约了。”+ `promise declined … thread=15`，手账变化页“约定 · 一起去南方约700格… · 婉拒 · 原因：主人很坦白地拒绝了（不扣关系）”，历史显示 `#15 … 婉拒`；同一天内继续观察 150 秒（daytime 22641 仍为同一天）无新的 `promise offered`；`---AI统计` 网关行 `promise.propose 发送2 成功1 格式失败0 校验失败0 超时1`（成功即 thread=15；另 1 次超时按兜底未产生提议）；游戏已退出、无 `com.miao` 异常 |
 
 ## 已完成
 
@@ -50,9 +50,9 @@
 
 ## 阻塞
 
-- **T-M1-07 实机验证暂停（2026-12-17 15:22）**：桌面前台被用户正在运行的全屏游戏 `helldivers2`（HELLDIVERS 2）占用，Minecraft 启动后停在标题画面未进入世界（`latest.log` 无本次 `logged in`）；桌面自动化的鼠标/键盘事件无法可靠送达且可能误发到前台游戏，故立即停止输入并关闭了未进档的 Minecraft（游戏已退出，无存档变化）。待用户退出该游戏或告知桌面空闲后，重新拿锁、启动游戏完成 T-M1-07 的实机三项并转入“待审查”。
+（无）
 
 ## 建议领取顺序
 
-单个执行 Agent：T-M1-07 → T-M1-08 → T-M1-09。
+单个执行 Agent：T-M1-08 → T-M1-09。
 T-M1-04 起每个任务都需要占用游戏实机测试（DEV02/MAIDTEST），部署前确认游戏已退出。
