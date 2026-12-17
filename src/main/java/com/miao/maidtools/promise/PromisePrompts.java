@@ -63,6 +63,38 @@ public final class PromisePrompts {
                 + REFLECT_TAIL;
     }
 
+    public static final LlmSchema PROPOSE_V1 = LlmSchema.of("promise.propose.v1",
+            LlmSchema.Field.enumOf("pick", "c1", "c2", "c3", "c4", "NONE"),
+            LlmSchema.Field.text("line", 40));
+
+    private static final String PROPOSE_CANDIDATES = "候选的小约定（都一定能实现）：";
+    private static final String PROPOSE_TASK = "任务：如果你想向主人提一个小约定，从候选里选一个，并用你的口吻说一句不超过40字的邀请；不想提就选 NONE。只输出一行：pick|line";
+    private static final String PROPOSE_TAIL = "只能提到上面事实和候选里出现的人、物和数字，不要编造。";
+
+    /** promise.propose.v1: she picks one of the program-generated candidates (c1..c4) or NONE and words the invite. */
+    public static String proposeV1(String maidName, String persona, FactSheet facts, List<String> candidateLines) {
+        String name = maidName == null || maidName.isBlank() ? "女仆" : maidName.strip();
+        String role = persona == null ? "" : persona.strip();
+        String rendered = (facts == null ? new FactSheet() : facts).render();
+        List<String> lines = new ArrayList<>();
+        if (candidateLines != null) for (String line : candidateLines) if (line != null && !line.isBlank()) lines.add(line.strip());
+        String prompt = composePropose(name, role, rendered, lines);
+        if (codePoints(prompt) <= MAX_PROMPT_CODE_POINTS) return prompt;
+        int excess = codePoints(prompt) - MAX_PROMPT_CODE_POINTS;
+        role = cutCodePoints(role, Math.max(0, codePoints(role) - excess));
+        prompt = composePropose(name, role, rendered, lines);
+        return cut(prompt);
+    }
+
+    private static String composePropose(String name, String role, String rendered, List<String> lines) {
+        String block = lines.isEmpty() ? "（无）" : String.join("\n", lines);
+        return "你是" + name + "。角色设定（节选）：" + role + "\n"
+                + rendered + "\n"
+                + PROPOSE_CANDIDATES + "\n" + block + "\n"
+                + PROPOSE_TASK + "\n"
+                + PROPOSE_TAIL;
+    }
+
     private static String cutCodePoints(String text, int max) {
         if (max <= 0) return "";
         if (codePoints(text) <= max) return text;

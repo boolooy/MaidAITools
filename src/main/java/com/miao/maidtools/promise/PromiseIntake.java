@@ -35,6 +35,7 @@ public final class PromiseIntake {
     public static void reset() {
         // No memory state survives between servers; in-flight requests are dropped by LlmGateway.reset().
         PromiseReflect.reset();
+        PromiseProposer.reset();
     }
 
     private record SiteRef(String key, String label, int visits, long time) {}

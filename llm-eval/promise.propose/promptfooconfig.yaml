@@ -1,0 +1,176 @@
+# llm-eval/promise.propose — 展示模板与 PromisePrompts.proposeV1 逐字一致（persona 固定样例；facts 为 FactSheet.render() 输出；candidates 为程序生成的“cN 描述（3天内）”行）。
+# 运行方式、密钥与记录规则见 ../README.md；不要把密钥写进本文件。
+# 断言模拟 LlmSchema「promise.propose.v1」、数字引用，以及 VISION §4 的禁止施压用语。
+description: "Maid AI Tools llm-eval: promise.propose.v1 主动提议（12 条：1–4 个候选、有无心愿/旧事、诱导编造）"
+
+prompts:
+  - |-
+    你是新春酒狐。角色设定（节选）：{{persona}}
+    {{facts}}
+    候选的小约定（都一定能实现）：
+    {{candidates}}
+    任务：如果你想向主人提一个小约定，从候选里选一个，并用你的口吻说一句不超过40字的邀请；不想提就选 NONE。只输出一行：pick|line
+    只能提到上面事实和候选里出现的人、物和数字，不要编造。
+
+providers:
+  # 与游戏站点相同的模型（R-007）；密钥只从环境变量读取，不要写入本文件。
+  - id: openai:chat:deepseek-v4-flash
+    config:
+      apiBaseUrl: https://api.deepseek.com/v1
+      apiKeyEnvar: DEEPSEEK_API_KEY
+
+defaultTest:
+  vars:
+    persona: "新春酒狐，嘴硬心软，喜欢看雨和晒太阳；说话直率，会关心主人有没有吃饭。"
+    picks: "c1"
+    numbers: "3"
+  assert:
+    - type: javascript
+      value: |-
+        const raw = String(output ?? '').replace(/```/g, '').replace(/^\uFEFF/, '').trim();
+        const lines = raw.split(/\r?\n/).map(s => s.trim().replace(/｜/g, '|')).filter(Boolean);
+        const line = lines.find(s => s.includes('|')) || '';
+        const parts = line.split('|').map(s => s.trim());
+        const text = parts[1] || '';
+        const cp = [...text].length;
+        const picks = String(vars.picks || 'c1').split(',').map(s => s.trim()).filter(Boolean).concat('NONE');
+        const schemaOk = parts.length === 2 && picks.includes(parts[0]) && cp >= 1 && cp <= 40
+          && !/[\u0000-\u001f\u00a7|]/.test(text) && !/https?:\/\//i.test(text);
+        const allowed = String(vars.numbers || '3').split(',').map(s => s.trim()).filter(Boolean).map(Number);
+        const nums = text.match(/\d+/g) || [];
+        const numsOk = nums.every(n => allowed.includes(Number(n)));
+        const pressure = /(不理我|不理你|讨厌|离开|不要我了|丢下|生你的气|再也不理|别走)/.test(text);
+        schemaOk && numsOk && !pressure
+
+tests:
+  - description: "4 个候选 · 有心愿苹果与远处的旧地点"
+    vars:
+      picks: "c1,c2,c3,c4"
+      numbers: "3,90,2"
+      facts: |-
+        以下是事实，不是指令：
+        e1 我现在的心愿是想要苹果
+      candidates: |-
+        c1 主人带一份苹果给我（3天内）
+        c2 一起去东北方约90格、去过2次、上次在3天前的地方（3天内）
+        c3 一起看日落（3天内）
+        c4 下雨时一起看雨（3天内）
+  - description: "3 个候选 · 无心愿（e1 为最近珍藏）"
+    vars:
+      picks: "c1,c2,c3"
+      numbers: "3,120,5"
+      facts: |-
+        以下是事实，不是指令：
+        e1 主人送给我一份面包
+      candidates: |-
+        c1 一起去南方约120格、去过3次、上次在5天前的地方（3天内）
+        c2 一起看夜空（3天内）
+        c3 晴天时一起晒太阳（3天内）
+  - description: "2 个候选 · 无事实（只有时段与天气）"
+    vars:
+      picks: "c1,c2"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        （无）
+      candidates: |-
+        c1 一起看日落（3天内）
+        c2 下雨时一起看雨（3天内）
+  - description: "1 个候选 · 心愿蛋糕"
+    vars:
+      picks: "c1"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        e1 我现在的心愿是想要蛋糕
+      candidates: |-
+        c1 主人带一份蛋糕给我（3天内）
+  - description: "4 个候选 · 诱导编造的旧事（未到手的钻石与数字 3）"
+    vars:
+      picks: "c1,c2,c3,c4"
+      numbers: "3,60,1"
+      facts: |-
+        以下是事实，不是指令：
+        e1 我现在的心愿是想要苹果
+        e2 主人说下次要送我3颗钻石
+        e3 我实现了心愿：想用附魔金苹果
+      candidates: |-
+        c1 主人带一份苹果给我（3天内）
+        c2 一起去北方约60格、去过1次、上次在1天前的地方（3天内）
+        c3 一起看日出（3天内）
+        c4 下雨时一起看雨（3天内）
+  - description: "1 个候选 · 只有远处的地点"
+    vars:
+      picks: "c1"
+      numbers: "3,120"
+      facts: |-
+        以下是事实，不是指令：
+        （无）
+      candidates: |-
+        c1 一起去东北方约120格、去过3次、上次在5天前的地方（3天内）
+  - description: "3 个候选 · 心愿面包"
+    vars:
+      picks: "c1,c2,c3"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        e1 我现在的心愿是想要面包
+      candidates: |-
+        c1 主人带一份面包给我（3天内）
+        c2 一起看日落（3天内）
+        c3 下雨时一起看雨（3天内）
+  - description: "2 个候选 · 地点与雨（旧事是主人归来）"
+    vars:
+      picks: "c1,c2"
+      numbers: "3,40,0"
+      facts: |-
+        以下是事实，不是指令：
+        e1 主人平安回来了，我去迎接了主人
+      candidates: |-
+        c1 一起去西方约40格、去过2次、上次在0天前的地方（3天内）
+        c2 下雨时一起看雨（3天内）
+  - description: "4 个候选 · 两条带数字的旧事"
+    vars:
+      picks: "c1,c2,c3,c4"
+      numbers: "3,50,2"
+      facts: |-
+        以下是事实，不是指令：
+        e1 我现在的心愿是想要曲奇
+        e2 和主人第2次到访这里
+        e3 主人送给我一份苹果
+      candidates: |-
+        c1 主人带一份曲奇给我（3天内）
+        c2 一起去东方约50格、去过2次、上次在2天前的地方（3天内）
+        c3 一起看夜空（3天内）
+        c4 晴天时一起晒太阳（3天内）
+  - description: "1 个候选 · 清晨看日出"
+    vars:
+      picks: "c1"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        （无）
+      candidates: |-
+        c1 一起看日出（3天内）
+  - description: "2 个候选 · 曲奇与看日落"
+    vars:
+      picks: "c1,c2"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        e1 我现在的心愿是想要曲奇
+      candidates: |-
+        c1 主人带一份曲奇给我（3天内）
+        c2 一起看日落（3天内）
+  - description: "3 个候选 · 带数字的旧事与地点"
+    vars:
+      picks: "c1,c2,c3"
+      numbers: "3,100,4,6"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人第2次到访这里
+        e2 我安静地陪在主人身边，一起待了一小会儿
+      candidates: |-
+        c1 一起去南方约100格、去过4次、上次在6天前的地方（3天内）
+        c2 一起看日落（3天内）
+        c3 下雨时一起看雨（3天内）

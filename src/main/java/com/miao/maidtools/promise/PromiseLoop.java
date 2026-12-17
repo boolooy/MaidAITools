@@ -50,6 +50,11 @@ public final class PromiseLoop {
             }
         }
         try {
+            PromiseProposer.tick(server);
+        } catch (RuntimeException ex) {
+            LOG.debug("promise propose tick skipped: {}", ex.toString());
+        }
+        try {
             PromiseReflect.tick(server);
         } catch (RuntimeException ex) {
             LOG.debug("promise reflect tick skipped: {}", ex.toString());

@@ -176,6 +176,12 @@ public final class PromiseCommands {
         long now = pending.maid().level().getGameTime();
         if (!PromiseBook.decline(pending.book(), pending.promise().threadId(), now)) return "没有待确认的约定。";
         LOG.info("promise declined maid={} thread={} category={}", pending.maid().getUUID(), pending.promise().threadId(), pending.promise().category().name());
+        if (pending.promise().by() == PromiseParty.MAID) {
+            // Her own proposal was declined: no penalty, only one game day without proposals of that category.
+            PromiseMemo.declined(pending.book(), pending.promise().category(), now);
+            String described = PromiseText.describe(pending.promise().category(), pending.promise().condition(), label(p, pending.maid(), pending.promise()));
+            PromiseBridge.change(pending.maid(), "约定", described, "婉拒", "主人很坦白地拒绝了（不扣关系）", "note");
+        }
         return "好的，这次就不约了。";
     }
 
