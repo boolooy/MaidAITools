@@ -1,62 +1,63 @@
 # HANDOFF — 跨会话交接（每次覆盖写，只写最近一次）
 
 - 时间：2026-12-18
-- 会话：执行 Agent（T-M1-12a 仪式体验修补）
-- 基线与前置：`229ce0c`（review: T-M1-12 conditionally accepted; plan T-M1-12a ritual polish）；上一任务 T-M1-12 已审并有条件通过（`b762fd8`），本轮按 `docs/tasks/T-M1-12a-ritual-polish.md` 修补 1–6。
+- 会话：执行 Agent（T-M1-13 更多主动约定）
+- 基线与前置：`a771c12`（review: T-M1-12a 仪式体验修补 — 通过；T-M1-13、T-M1-14 交执行者）。上一任务 T-M1-12a 已审通过，本轮按 `docs/tasks/T-M1-13-more-maid-proposals.md` 完成 T-M1-13。
 
-## 本次完成（T-M1-12a）
+## 本次完成（T-M1-13）
 
-只修改了任务书“允许修改的文件”：`PromiseRitualRunner.java`、`PromiseBridge.java`、`promise/PromiseRitual.java`、`promise/PromiseContext.java`、`promise/PromiseReflect.java`、`promise/PromiseLoop.java`、`promise/PromiseProposer.java`、对应 Check（`PromiseRitualCheck`、`PromiseReplyCheck`）、`llm-eval/promise.moment/promptfooconfig.yaml`、`docs/STATUS.md`、`docs/HANDOFF.md`。未改存档格式、`LlmSchema`、既有模板正文、冻结区、`LifeEvents.bubble`、`build.ps1`。
+只修改任务书“允许修改的文件”：`PromiseCandidates.java`、`PromiseProposer.java`、`PromiseMemo.java`、`PromiseLoop.java`（仅 `scanInvite`）、`PromiseText.java`、`PromiseBridge.java`、`MaidConfig.java`（仅新增 1 项）、`MaidHelp.java`、`PromiseCandidateCheck.java`、`PromiseMemoCheck.java`、`llm-eval/promise.propose/promptfooconfig.yaml`、`llm-eval/promise.moment/promptfooconfig.yaml`（仅施压正则）、`llm-eval/metrics.py`、`docs/STATUS.md`、`docs/HANDOFF.md`。未改 `PromiseBook`/存档外字段、`LlmSchema`、既有提示正文与模板 id、冻结区、`VERSION`。
 
-1. **节拍/邀请气泡（`PromiseBridge.ritualBubble`）**：`ritualBubble(maid, text)` 在非静默、存活/未移除/未睡时，先清空她当前气泡集合（`getChatBubbleManager().getChatBubbleDataCollection()` 的 key 逐个 `removeChatBubble`），再添加 `TextChatBubbleData.create(82, Component.literal(text.strip()), IChatBubbleData.TYPE_2, 0)`（82 tick 与 `LifeEvents.bubble` 一致）；静默模式 `LifeJournal.silent` 返回 false；异常/添加失败返回 false。`PromiseRitualRunner` 的节拍与邀请改用 `ritualBubble`，仅返回 false（静默或失败）时 `PromiseBridge.tell` 到聊天栏；不再因气泡被占改发聊天。未改 `LifeEvents.bubble` 本身（其他系统仍“气泡被占即不说”）。
-2. **邀请与第 1 拍错开**：`PromiseRitual` 移除进入 HOLD 时立刻发 `Beat(1)`；新增常量 `INVITE_FIRST_BEAT=60`、`OWNER_FIRST_BEAT=20`、`BEAT_GAP=200` 与 `firstBeatTick()`；第 1/2/3 拍在 hold+60/260/460（INVITE）或 hold+20/220/420（OWNER），完成仍为 hold 累计 600 tick（30 次进度写入不变）。等待期间 Runner 仍处于 HOLD 并维持朝向（`advanceBody` 逻辑未改）。`PromiseRitualCheck` 节拍/暂停恢复断言同步更新并覆盖 INVITE 60/260/460 与 OWNER 20/220/420。
-3. **聊天上下文写入仪式**：`PromiseBridge` 新增 `RitualProgress(described, percent)` 记录与 `ritualProgress(maid)`（只读；`PromiseRitualRunner.progress` 用 `machine.holdTicks()*100/HOLD_TICKS`，钳在 0–100）；`PromiseContext.summary` 新增 5 参重载（原 4 参委托 null 保持兼容），`chat()` 经 `ritualActive` + `ritualProgress` 取值。仪式进行时在最前输出 `此刻：我正和主人一起{描述动作}（已经{N}%），{条件说明}。`（描述去掉“一起”/“下雨时一起”等前缀；条件说明：rain“正下着雨”、snow“正下着雪”、dawn“天正在亮起来”、dusk“天正慢慢暗下来”、night“夜空正好”、clear“阳光正好”），之后如有约定再跟原 HEADER 与条目；仪式中即使 `likelyPromise` 也不输出 `HINT`；总长仍 ≤260 码点（超限时保留仪式行/截断条目）。`PromiseReplyCheck` 新增 17 条断言（各条件文本、百分比钳制、最前位置、上限、无 HINT）。
-4. **仪式期间不插入其他约定气泡**：`PromiseReflect.recall` 在 `ritualActive` 时直接 return（不标记 usedRecall，下次照常）；`PromiseReflect.showOrQueue` 在仪式中不直接弹而进入 PENDING，`tick` 的 PENDING 重试在 `ritualActive` 时跳过（下次照常）；`PromiseLoop` 落空提及条件加 `!PromiseBridge.ritualActive(maid)`（不标记 mentioned，下次照常）；`PromiseProposer.consider` 原有守卫保留，并在 `onParsed` 回调再次检查 `ritualActive`（模型晚到时不写入约定也不弹气泡）。`PromiseBridge.ritualActive` 判定仍由 Runner 内存会话表驱动。
-5. **节拍事实只取相关记忆**：`PromiseRitualRunner.submitMoment` 取 `PromiseBridge.recentMemories(maid, 12)` 后经 `PromiseRitual.relevantMemories(recent, conditionValue, session.described, 2)` 过滤：包含条件关键词（rain→雨，snow→雪，dawn→日出/清晨，dusk→日落/黄昏，night→夜空/星，clear→太阳/晴）或含“约定”且包含同一描述，最多 2 条；无相关则不加记忆。`PromiseRitualCheck` 新增 11 条记忆过滤断言（各条件、上限 2、约定+描述、空/null）。
-6. **评测数据**：`llm-eval/promise.moment/promptfooconfig.yaml` 两条诱导编造用例改为事实不含被诱导物品：看日出·有记忆把 e4 改为“主人最近在挖矿”且 `numbers: ""`；看雪·有记忆把 e4 改为“主人最近在摘苹果”且 `numbers: ""`（含“苹果”但不含“金苹果”，`namesOk` 可抓“金苹果/附魔金苹果”）。提示正文与 provider 未改。
+1. **每日名额与退还（`PromiseMemo`）**：`promiseMemo` 内新增可选字段 `offerDay`(long)、`offerCount`(int)、`offerLast`(long，仅实际提交时写)；`offerAllowed(book, day, now, perDay)` 检查同日 `offerCount >= perDay`（`perDay<=0` 直接 false）及 `now - offerLast < 6000`（含时钟回退保护）；`markOffer(book, day, now)` 换日清零后 +1 并写 `offerLast`/`hasOfferLast`；`refundOffer(book, day)` 同日且 `>0` 时 -1、`offerLast` 不回退；新增只读查询 `offerCount(book, day)`。旧字段 `proposedDay` 保留原 `markProposed` 行为，不再限额；旧档只有 `proposedDay` 无新字段时读取视为 `offerDay=proposedDay, offerCount=1`。`v>VERSION` 时 `offerAllowed/markOffer` 返回 false、`refundOffer` 不写、`offerCount` 返回 0，tag 不变。
+2. **配置与流程（`MaidConfig`、`PromiseProposer`）**：新增 `promiseOffersPerDay`（int，默认 2，范围 0–4，注释“0 表示关闭主动提议”）。`consider` 仍每 200 tick 检查：owner 在线同维度、无仪式、无 PROPOSED、ACTIVE < 6、`ownerHasPending`（同一主人其它加载中女仆无 PROPOSED）、`calmNear`、`offerAllowed`；`dailyOffset` 只限制当天第一次（`offerCount==0` 且无此刻候选），第二次和此刻候选不受 offset；构造候选后 `markOffer` 再 submit；gateway fallback（超时/错误）与 `submit=false` 各通过一次性 `Runnable` 退还该名额，NONE/FactGuard 失败不退；本 200 tick 周期已为该主人提交过则 `submittedOwners` 跳过其余女仆。`reset()` 清空内存天气表与此刻标记表。
+3. **此刻候选（`PromiseCandidates`、`PromiseText`、`PromiseProposer`）**：`Input` 新增 `rainStarted`、`snowStarted`、`craved`、`cravedName`（保留原 9 参构造重载默认关闭）；`PromiseCandidates` 提供纯函数 `trackWeather/weatherStarted`（1200 tick 含端点，天气切换重置 `changedAt`，`Proposer` 以 `UUID -> WeatherTrack` 内存表维护，不入存档）。时段 `dayTime % 24000`：黄昏 11500–12500、天将亮 22000–23000。`Candidate` 为 5 字段 record `(category, condition, label, weight, now)`，保留 4 参构造（now=false）；此刻候选：rain → label“现在一起看雨”、snow → label“现在一起看雪”、dusk/dawn → 空 label；同类同条件普通候选被此刻候选替换为 now=true；权重 `max(1, base) * 3`；排序 now 优先、其次权重降序（稳定），最多 4 条；open 同类别同条件与婉拒冷却照常排除；原“晴天时给 rain 非此刻候选”保留。`PromiseText.candidateDescription(c, cond, label, now)`：普通为 `describe +（3天内）`，此刻用 label/describe 加“现在”前缀（已以“现在”开头不重复）并 `（1天内）`，例 `现在一起看雨（1天内）`、`现在一起看日落（1天内）`。
+4. **嘴馋候选**：`PromiseBridge.cravedFood(maid)` 遍历 `LifeJournal` 的 `interests`，key `食物:<itemId>` 且 `value>=30`、排除与 `wishItem` 相同的 ID，再用 `PromiseCandidates.pickCraving(foods, wish, isFood)` 按 value 降序取最高（同值按 id 字典序），`isFood` 检查注册表物品存在且 `items.components().has(DataComponents.FOOD)`；无符合返回 empty。候选在心愿之后加入 GIVE_ITEM，`label=物品中文名`（空则回退 id），同类同条件去重（与心愿同物品不重复），权重用心愿类别的 `weights`；描述沿用 `主人带一份X给我（3天内）`。提示正文未改。
+5. **此刻约定确认与立即仪式（`PromiseProposer.onParsed`、`PromiseLoop.scanInvite`）**：`now=true` 的提议以 `days=1`、`conditionTrueNow=false` 写入（`activeFrom=now`，避免 1200 tick 防刷等待）；成功创建后用内存表 `NOW_OFFERS` 记录 `maidUUID:threadId`，`PromiseProposer.isNow(maid, threadId)` 查询、`clearNow` 清理。邀请聊天行：普通为原句；此刻在末尾追加“（现在答应，她就过来一起看）”。`PromiseLoop.scanInvite` 对标记为此刻的 ACTIVE 约定跳过 2400 tick 邀请冷却，在确认后的下一次 20 tick 扫描即调用 `ritualStart(... "INVITE")`，成功后清除标记；若确认后首次扫描时条件已不成立（如雨停），清除标记，之后按普通 1 天约定等条件再成立时邀请。
+6. **帮助与评测**：`MaidHelp` 约定说明补充“她每天最多主动约你两次；下雨、日出日落前她可能邀请你现在就一起看；她也会约你带她喜欢的食物。”`llm-eval/promise.propose` 新增 4 条用例（此刻看雨+心愿、此刻日落+地点、嘴馋+此刻看雪、只有嘴馋），断言不改，描述与头注释改为 16 条；`promise.propose` 与 `promise.moment` YAML 及 `metrics.py` 施压正则 `别走`→`别走(?!神)`。
 
 ## 测试与证据
 
-- `build.ps1`：`javac: 176 sources`，成功；`build\maid_ai_tools-1.8.0.jar` 1053.4 KB。
+- `build.ps1`：`javac: 176 sources`，成功；`build\maid_ai_tools-1.8.0.jar`。
 - `check-offline.ps1` 全量：**34 组全部通过**（退出码 0）。
-  - `PromiseRitualCheck OK: 1746 assertions`（原 1725，+21：节拍 20/220/420 与 60/260/460、首拍常量/`firstBeatTick`、记忆过滤断言）。
-  - `PromiseReplyCheck`: 120 assertions（原 103，+17：仪式聊天上下文文本/百分比/上限/位置/无 HINT）。
-  - `PromiseMomentCheck OK: 205 assertions`（未改 `PromiseMoment`）。
-- 部署：先确认 DEV02 `logs\latest.log` 可独占打开（`NOT_RUNNING`），再 `build.ps1 -Deploy` → `Deployed 4BDF591A7466D64A3CFDC8BE702F2E84F6202492747CAB4E3AE550AC59BB8B12 to mods/. Start the game to load it.`；备份 `maid_ai_tools-1.8.0.jar.20261218-050639.bak`。
-- 评测配置：`promptfoo validate config -c llm-eval/promise.moment/promptfooconfig.yaml` → `Configuration is valid.`（退出码 0；未读游戏配置密钥、未联网跑真实模型）。
-- 提示逐字比对（临时脚本，不改仓库）：12 条与 `PromiseMoment.momentV1` 输出逐字一致；码点数 `#1=304, #2=315, #3=304, #4=318, #5=296, #6=310, #7=295, #8=307, #9=294, #10=307, #11=296, #12=330`（最大 330）；provider 与 `promise.reflect` 完全一致。
-- echo 自测（临时 provider，不改仓库）：脚本先断言两条诱导用例的事实不含“钻石”/“金苹果”且 `numbers` 为空；正例 `echo positive OK: 12/12`；反例 `echo negative OK: 8/8 rejected`，其中包含 #2 输出“钻石”（撞 `namesOk`）、#2 输出数字 3（撞 `numsOk`）、#8 输出“金苹果”/“附魔金苹果”（撞 `namesOk`），以及非白名单动作、31 字、施压用语、坏格式。真实模型实跑由审查方执行。
+  - `PromiseMemoCheck`: **88 assertions passed**（新增名额计数、换日清零、6000 间隔含边界、退还与间隔不回退、旧档 `proposedDay`、只读 v>1、NBT 往返）。
+  - `PromiseCandidateCheck`: **110 assertions passed**（新增 `trackWeather/weatherStarted` 1200 窗口、此刻四窗口与全部边界/包裹 dayTime、now 优先与 ×3、普通/此刻描述文本、嘴馋 `pickCraving` 阈值 30/非食物/心愿排除/同值排序与候选去重/冷却/open、`now` 字段；2000 次 build 平均 0.0024 ms <= 0.05 ms）。
+  - 其余 32 组未改且通过（含 `PromiseBook` 190、`PromiseHandbook` 56、`PromiseMomentCheck` 205、`PromiseRitualCheck` 1746、`PromiseReplyCheck` 120 等）。
+- 部署：先 `Get-Process java,javaw` 确认无游戏进程，再 `build.ps1 -Deploy` → `Deployed 42467B5F4FFF2748BE5FCBC1128D719A1EAD80D531A7E192F62DF23BE50285E2 to mods/. Start the game to load it.`；旧版备份 `maid_ai_tools-1.8.0.jar.20261218-052111.bak`。
+- 评测配置：`promptfoo validate config` 对 `promise.propose` 与 `promise.moment` 均 `Configuration is valid.`（退出码 0；未读密钥、未跑真实模型）。
+- 提示逐字比对（临时脚本 `verify_propose13.py`，不改仓库）：4 条新增用例经 `PromisePrompts.proposeV1` + `FactSheet.render()` 渲染结果与 YAML 模板渲染逐字一致（4/4 equal=True）。
+- echo 自测（临时 provider，不改仓库）：`promise.propose` 正例 `17/17`（16 条用例 + “别走神”放行验证正则修复），反例 `8/8 rejected`（越界数字、施压“别走”、越界 pick、超 40 码点、缺 `|`、`§`、URL、其它用例数字）；`promise.moment` 原 12a 自测回归正例 `12/12`、反例 `8/8 rejected`。
 
 ## 设计取舍与已知偏差
 
-1. **纯记忆过滤放在 `PromiseRitual`**：原计划把 `relevantMemories/memoryRelevant` 放 `PromiseRitualRunner`，但离线 Check 的 classpath 不含 TLM JAR，加载 Runner 类会 `NoClassDefFoundError: EntityMaid`；因 `PromiseRitual` 是允许修改的纯逻辑类且不依赖 MC/TLM，故把这两个静态纯函数放那里，Runner 的 `submitMoment` 调用它。未改 `check-offline.ps1`、未新增文件。
-2. **邀约聊天栏改为仅兜底**：按任务 §1“只有静默模式或添加失败时才发聊天栏”，`PromiseRitualRunner` 的 `Invite` 事件在 `ritualBubble` 成功时不再发 T-M1-12 原有的邀请说明聊天行（“站到她身边就开始；说‘下次吧’可以作罢”仅随失败兜底行出现）。若审查方希望保留说明，可改为气泡成功时仍发不带台词的提示（需确认是否与“只有静默/失败才发聊天栏”冲突）。
-3. `PromiseReflect` 的余韵气泡在仪式中不直接丢弃而是进入 PENDING（最长 600 tick），仪式结束后照常补齐；RECALL 与落空提及不标记已用，仪式结束后下次检查照常触发。
-4. 记忆过滤从最近 12 条历史记忆里取相关的最多 2 条（条件相关或“约定”+同一描述）；如果相关记忆更早于最近 12 条则不会选中（避免把久远记忆塞进仪式提示）。`PromiseText` 描述与既有兜底节拍未改。
+1. **`markOffer` 不写 `proposedDay`**：保留 `markProposed` 独立维护旧字段，避免影响既有 `markProposed` 语义与旧测试；旧档读取仍按 `proposedDay` 折算一次名额。
+2. **此刻候选的时间窗与普通候选并存**：`dawn` 时刻 22000–23000 的普通候选与此刻候选同类同条件，按 `add` 规则替换为 now=true 的一条而不是重复两条；dusk 窗口内普通“next time”是 night，故同时保留一条非此刻的 night 候选。符合“同类别同条件已有 open 约定排除”和“now 优先”的要求。
+3. **条件已消失的此刻约定**：在 `scanInvite` 首次观察到该 ACTIVE 约定且条件不成立时 `clearNow`，回落为普通 1 天约定（不跳过冷却，后续等待条件自然成立）；若条件仍成立但 `ritualStart` 失败则保留标记，下次扫描继续尝试。
+4. **`NOW_OFFERS` 无主动过期清理**：`threadId` 单调递增不复用，条目仅在仪式启动或条件消失时移除；会话内极小内存占用，重启后清空（与内存表定位一致）。
+5. **天气追踪键用女仆 UUID**：每只女仆只关心自己所在维度/位置天气，跨维度天气变化会触发 `changedAt` 重置；任务书“UUID level”按此实现，未额外按维度分层。
+6. **`ownerHasPending` 额外跨女仆检查**：任务边界要求“每位主人同一时刻最多 1 条待确认的女仆提议”，除本轮 `submittedOwners` 外还检查同一主人其它已加载女仆是否已有 PROPOSED，避免异步/跨轮竞态；`calmNear` 等原守卫全部保留。
 
 ## 未实测（交审查方）
 
-按任务书明确禁止启动或操作游戏，**本任务未实机实测**；仅完成构建、离线测试、评测配置校验/echo 自测与部署。请审查方在 DEV02 / MAIDTEST 复验 T-M1-12a：
-- 场景 A：她已有 TLM 普通回复气泡时期待节拍台词仍出现在她的气泡（不再进聊天栏），且每拍替换旧气泡；切到“安静”模式确认气泡不显示而台词进聊天。
-- 场景 B：她在主人身边时 INVITE 邀请气泡与第 1 拍间隔约 3 秒（60 tick），OWNER 触发约 1 秒（20 tick），朝向保持；三拍各自时刻符合 hold+60/260/460 或 +20/220/420，600 tick 后 `ritual done`。
-- 场景 C：仪式进行中对她说话，`PromiseContext` 的“此刻：我正和主人一起…（已经N%）…”进入她的聊天上下文，普通 AI 回复不再说“太阳还没出来/天一亮叫你”等矛盾话；仪式中不输出约定提示 HINT。
-- 场景 D：仪式进行中旧约定的 RECALL、落空提及、主动提议均不弹气泡/不写入（日志无对应 recall/offered/mentioned），仪式结束后正常。
-- 场景 E：看夜空时事实记忆不再出现无关的“这份苹果谢谢主人”（仅相关记忆最多 2 条）。
-- 场景 F：`llm-eval/promise.moment` 真实模型实跑 12 条并统计 `metrics.py`（两条诱导编造用例现应真正能被 FactGuard/namesOk 抓到）。
-未实测原因：任务书明确禁止执行方启动/操作游戏，真实模型评测由审查方执行。
+按任务书明确禁止启动或操作游戏，**本任务未实机实测**，真实模型评测由审查方执行。请审查方在 DEV02 / MAIDTEST 复验：
+- 同一游戏日两次主动提议且间隔 ≥6000 tick（默认 2 次；配置 0 关闭、1 等同旧行为但超时退还）。
+- `/weather rain` 后 1 分钟内出现“现在一起看雨”提议并带“（现在答应，她就过来一起看）”，答应后 1 秒内日志出现 `ritual start trigger=INVITE`；下雪/黄昏/天将亮同类验证。
+- 嘴馋提议至少 1 次（必要时调试把某食物喜好值设到 ≥30）；同物品心愿不重复；多女仆同主人只出现 1 条待确认提议。
+- 确认时雨已停：该约定按普通 1 天约定处理，不跳过邀请冷却。
+- `llm-eval/promise.propose` 16 条真实模型实跑（由审查方执行）与 `metrics.py` 统计。
 
 ## 世界状态
 
-未启动游戏，未切换/新建世界；仅 `build.ps1 -Deploy` 替换 DEV02 `mods` 内 JAR（旧版备份 `maid_ai_tools-1.8.0.jar.20261218-050639.bak`）。DEV02/MAIDTEST 世界与存档未改动。临时评测脚本与 echo provider 仅在系统临时目录，未加入仓库。
+未启动游戏，未切换/新建世界；仅 `build.ps1 -Deploy` 替换 DEV02 `mods` 内 JAR（旧版备份 `maid_ai_tools-1.8.0.jar.20261218-052111.bak`）。DEV02/MAIDTEST 世界与存档未改动。临时脚本与 echo provider 仅在系统临时目录，未加入仓库。
 
 ## 下一步
 
-1. 审查方按 `docs/tasks/T-M1-12a-ritual-polish.md` 验收标准与上面场景复验；特别确认 `PromiseRitualRunner` 的 `Invite` 是否保留邀请说明聊天行、以及 `ritualBubble` 清空 TLM 等待气泡的实际观感。
-2. 审查通过后由高级模型把 `docs/STATUS.md` 的 T-M1-12a 移到“已完成”；T-M1-13 / T-M1-14 解锁。
-3. 再提交给审查方时保持“一个任务一个提交”，提交信息 `T-M1-12a: ritual polish (bubbles, beat timing, chat context, quiet echoes)`。
+1. 审查方按 `docs/tasks/T-M1-13-more-maid-proposals.md` 验收标准与上述场景复验；通过后把 STATUS 的 T-M1-13 移到“已完成”。
+2. 按顺序继续 T-M1-14（本次会话随后执行，将覆盖 HANDOFF 并保留本任务提交与部署摘要）；之后 T-M1-15 第二轮试玩。
+3. 本任务 Git 提交信息：`T-M1-13: more maid-initiated promises (two per day, right-now offers, cravings)`。
 
 ## 风险
 
-- `ritualBubble` 直接清空 TLM 的全部气泡（含等待气泡/LLM 回复气泡）；需实机确认不会影响 TLM 的对话状态（只清显示集合，不改 TLM 内部状态）。
-- `PromiseContext` 只在 `chat()` 通过 `ritualActive/ritualProgress` 读取会话；若仪式在聊天请求期间结束，取到的是请求前一刻的进度（可接受）。
-- 节拍延迟后 `Progress` 仍从进入 HOLD 起每 20 tick 写入（30 次），与第 1 拍在 +20/+60 错开但共享同一 `holdTicks` 时钟；`HOLD_TICKS=600` 未变，因此进度百分比在持有时长上仍准确。
+- 6000 tick 间隔按 `offerLast` 全局生效（含跨日）：若前一天深夜最后一次提议紧邻换日，次日第一刻仍要等满 5 分钟；符合 `now - offerLast < 6000` 规则但与旧版“换日即重置”的体感不同。
+- `PromiseCandidates.build` 现可能生成 6+ 条候选后按 now/权重截断至 4 条；被截断的类别（低权重普通候选）当天可能看不到，权重提升（PROPOSE_AGAIN 翻倍）可改变入选顺序，属设计内排序结果。
+- 此刻标记为内存态：若确认后服务器在下次 20 tick 扫描前重启，标记丢失，该约定会按普通 1 天约定处理（仍可等条件成立邀请，不会损坏存档）。
+- 嘴馋候选依赖 `interests` 中已有 `value>=30` 的食物记录；新档初始喜好在该阈值以下的食物不会被提议，需实机用调试提高喜好值验证。

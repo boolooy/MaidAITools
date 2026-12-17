@@ -110,6 +110,33 @@ public final class PromiseBridge {
         return id.isBlank() ? Optional.empty() : Optional.of(id);
     }
 
+    /**
+     * A food she likes strongly (stored interests key "食物:<item>", value >= 30), preferring the highest
+     * score, excluding non-food items and the active wish item. Empty when none qualifies.
+     */
+    public static Optional<String> cravedFood(EntityMaid m) {
+        if (m == null) return Optional.empty();
+        CompoundTag book = LifeJournal.root(m, false);
+        if (book == null) return Optional.empty();
+        CompoundTag interests = book.getCompound("interests");
+        java.util.Map<String, Integer> foods = new java.util.HashMap<>();
+        for (String key : interests.getAllKeys()) {
+            if (!key.startsWith("食物:")) continue;
+            CompoundTag entry = interests.getCompound(key);
+            if (!entry.contains("value")) continue;
+            String id = key.substring("食物:".length());
+            if (!id.isBlank()) foods.put(id, entry.getInt("value"));
+        }
+        if (foods.isEmpty()) return Optional.empty();
+        String wish = wishItem(m).orElse("");
+        return com.miao.maidtools.promise.PromiseCandidates.pickCraving(foods, wish, id -> {
+            ResourceLocation rl = ResourceLocation.tryParse(id);
+            if (rl == null || !BuiltInRegistries.ITEM.containsKey(rl)) return false;
+            Item item = BuiltInRegistries.ITEM.get(rl);
+            return item != null && item != Items.AIR && item.components().has(net.minecraft.core.component.DataComponents.FOOD);
+        });
+    }
+
     /** Her TLM character setting, cut to maxCodePoints; falls back to her name. */
     public static String persona(EntityMaid m, int maxCodePoints) {
         String role = "";

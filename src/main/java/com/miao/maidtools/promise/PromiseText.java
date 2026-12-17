@@ -34,6 +34,17 @@ public final class PromiseText {
         return (described == null ? "" : described) + "（" + days + "天内）";
     }
 
+    /**
+     * Candidate body shown to the model: ordinary offers use 3 days; right-now offers use 1 day and start
+     * with "现在" (a supplied now label such as "现在一起看雨" is used as-is).
+     */
+    public static String candidateDescription(PromiseCategory c, PromiseCondition cond, String label, boolean now) {
+        if (!now) return withDays(describe(c, cond, label), 3);
+        String base = label == null || label.isBlank() ? describe(c, cond, "") : label.strip();
+        if (!base.startsWith("现在")) base = "现在" + base;
+        return withDays(base, 1);
+    }
+
     /** Eight-way direction + rounded distance in blocks; never contains coordinates. */
     public static String placeLabel(int dx, int dz, int visits, long daysAgo) {
         double distance = Math.sqrt((double) dx * dx + (double) dz * dz);

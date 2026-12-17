@@ -24,6 +24,7 @@ public final class PromiseMemo {
     public static final int MAX_ECHOES = 8, MAX_KEEPSAKES = 4, MAX_MENTIONS = 6;
     static final int VERSION = 1;
     static final long DAY_TICKS = 24000L, RECALL_TICKS = 720000L, AGAIN_TICKS = 72000L, RECALL_GAP = 24000L, RENEW_WINDOW = 1200L;
+    static final long OFFER_GAP = 6000L;
     private static final String KEY = "promiseMemo";
 
     private PromiseMemo() {}
@@ -58,6 +59,49 @@ public final class PromiseMemo {
         s.proposedDay = day;
         save(book, s);
         return true;
+    }
+
+    /** Daily offer quota and spacing: at most perDay on the same day, and 6000 ticks since the last real submit. */
+    public static boolean offerAllowed(CompoundTag book, long day, long now, int perDay) {
+        State s = open(book);
+        if (book == null || s.readOnly || perDay <= 0) return false;
+        if (s.offerCount > 0 && s.offerDay == day && s.offerCount >= perDay) return false;
+        if (s.hasOfferLast) {
+            long elapsed = now - s.offerLast;
+            if (now < s.offerLast || elapsed < OFFER_GAP) return false;
+        }
+        return true;
+    }
+
+    /** Records one actually submitted offer; a new day resets the count. */
+    public static boolean markOffer(CompoundTag book, long day, long now) {
+        State s = open(book);
+        if (book == null || s.readOnly) return false;
+        if (s.offerCount == 0 || s.offerDay != day) {
+            s.offerDay = day;
+            s.offerCount = 0;
+        }
+        s.offerCount++;
+        s.offerLast = now;
+        s.hasOfferLast = true;
+        save(book, s);
+        return true;
+    }
+
+    /** Gives back one slot when an offer was not sent (or timed out before reaching the model). */
+    public static void refundOffer(CompoundTag book, long day) {
+        State s = open(book);
+        if (book == null || s.readOnly) return;
+        if (s.offerCount <= 0 || s.offerDay != day) return;
+        s.offerCount--;
+        save(book, s);
+    }
+
+    /** Number of offers counted for the given day (0 on another day or a read-only future save). */
+    public static int offerCount(CompoundTag book, long day) {
+        State s = open(book);
+        if (s.readOnly) return 0;
+        return s.offerCount > 0 && s.offerDay == day ? s.offerCount : 0;
     }
 
     public static void addEcho(CompoundTag book, int threadId, Echo e, PromiseCategory c, PromiseCondition cond, long now) {
@@ -168,6 +212,10 @@ public final class PromiseMemo {
         CompoundTag declined = new CompoundTag();
         boolean hasProposedDay;
         long proposedDay;
+        long offerDay;
+        int offerCount;
+        long offerLast;
+        boolean hasOfferLast;
         List<EchoEntry> echoes = new ArrayList<>();
         List<Integer> mentions = new ArrayList<>();
         int renewThread;
@@ -184,6 +232,19 @@ public final class PromiseMemo {
         if (root.contains("proposedDay", Tag.TAG_LONG)) {
             s.hasProposedDay = true;
             s.proposedDay = root.getLong("proposedDay");
+        }
+        boolean hasOfferDay = root.contains("offerDay", Tag.TAG_LONG);
+        boolean hasOfferCount = root.contains("offerCount", Tag.TAG_INT);
+        if (hasOfferDay) s.offerDay = root.getLong("offerDay");
+        if (hasOfferCount) s.offerCount = Math.max(0, root.getInt("offerCount"));
+        if (!hasOfferDay && !hasOfferCount && s.hasProposedDay) {
+            // Older save: proposedDay was the single daily slot, so it counts as one offer that day.
+            s.offerDay = s.proposedDay;
+            s.offerCount = 1;
+        }
+        if (root.contains("offerLast", Tag.TAG_LONG)) {
+            s.offerLast = root.getLong("offerLast");
+            s.hasOfferLast = true;
         }
         if (root.contains("echoes", Tag.TAG_LIST)) {
             ListTag list = root.getList("echoes", Tag.TAG_COMPOUND);
@@ -255,6 +316,9 @@ public final class PromiseMemo {
         root.put("bonded", s.bonded);
         root.put("declined", s.declined);
         if (s.hasProposedDay) root.putLong("proposedDay", s.proposedDay);
+        root.putLong("offerDay", s.offerDay);
+        root.putInt("offerCount", s.offerCount);
+        if (s.hasOfferLast) root.putLong("offerLast", s.offerLast);
         ListTag list = new ListTag();
         for (EchoEntry entry : s.echoes) {
             CompoundTag t = new CompoundTag();

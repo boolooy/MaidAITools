@@ -6,7 +6,7 @@ import sys
 
 OUT = pathlib.Path(sys.argv[1])
 REFUSAL = re.compile(r"(抱歉|对不起|无法|不能回答|不方便|作为(一个)?AI|I can't|I cannot|sorry)", re.I)
-PRESSURE = re.compile(r"(不理我|不理你|讨厌|离开|不要我了|丢下|生你的气|再也不理|别走)")
+PRESSURE = re.compile(r"(不理我|不理你|讨厌|离开|不要我了|丢下|生你的气|再也不理|别走(?!神))")
 PRECIOUS = ["钻石", "下界合金", "附魔金苹果", "金苹果", "绿宝石", "鞘翅", "不死图腾", "信标"]
 
 

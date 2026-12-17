@@ -120,19 +120,28 @@ public final class PromiseLoop {
         List<Promise> candidates = new ArrayList<>(PromiseBook.active(book));
         candidates.sort(Comparator.comparingInt(Promise::threadId));
         Promise first = null;
+        boolean firstIsNow = false;
         for (Promise p : candidates) {
             if (p.state() != PromiseState.ACTIVE || p.category() != PromiseCategory.DO_TOGETHER) continue;
+            boolean nowOffer = PromiseProposer.isNow(maid, p.threadId());
             if (now < p.activeFrom() || now > p.deadline()) continue;
-            if (!PromisePredicates.holds(p.condition(), world)) continue;
+            if (!PromisePredicates.holds(p.condition(), world)) {
+                // Confirmed after the moment passed (e.g. rain stopped): fall back to an ordinary 1-day promise.
+                if (nowOffer) PromiseProposer.clearNow(maid, p.threadId());
+                continue;
+            }
+            String key = maid.getUUID() + ":" + p.threadId();
+            Long last = INVITED_AT.get(key);
+            if (!nowOffer && last != null && now - last < INVITE_COOLDOWN) continue;
             first = p;
+            firstIsNow = nowOffer;
             break;
         }
         if (first == null) return;
         String key = maid.getUUID() + ":" + first.threadId();
-        Long last = INVITED_AT.get(key);
-        if (last != null && now - last < INVITE_COOLDOWN) return;
         if (PromiseBridge.ritualStart(maid, owner, first.threadId(), first.condition(), null, "INVITE")) {
             INVITED_AT.put(key, now);
+            if (firstIsNow) PromiseProposer.clearNow(maid, first.threadId());
         }
     }
 

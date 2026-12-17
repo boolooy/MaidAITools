@@ -67,6 +67,42 @@ public class PromiseMemoCheck {
         ok(!PromiseMemo.markProposed(cool, 71), "second proposal same day returns false");
         ok(PromiseMemo.markProposed(cool, 72), "next day proposal allowed again");
 
+        // ---- 6b. daily offer quota, spacing, refund, legacy proposedDay ----
+        var offers = new CompoundTag();
+        ok(PromiseMemo.offerAllowed(offers, 70, 1000, 2) && PromiseMemo.offerCount(offers, 70) == 0, "fresh book allows the first offer and counts zero");
+        ok(!PromiseMemo.offerAllowed(offers, 70, 1000, 0), "perDay 0 disables offers");
+        ok(PromiseMemo.markOffer(offers, 70, 1000) && PromiseMemo.offerCount(offers, 70) == 1, "markOffer records one offer for the day");
+        ok(!PromiseMemo.offerAllowed(offers, 70, 1000, 2) && !PromiseMemo.offerAllowed(offers, 70, 6999, 4), "same-time and <6000 tick offers are blocked");
+        ok(PromiseMemo.offerAllowed(offers, 70, 7000, 2), "offer allowed again at exactly 6000 ticks when quota remains");
+        ok(PromiseMemo.markOffer(offers, 70, 7000) && PromiseMemo.offerCount(offers, 70) == 2, "second offer same day counted");
+        ok(!PromiseMemo.offerAllowed(offers, 70, 13000, 2), "quota 2 blocks the third offer that day even after the gap");
+        ok(PromiseMemo.offerAllowed(offers, 70, 13000, 3), "higher perDay allows a third after the gap");
+        ok(PromiseMemo.offerCount(offers, 71) == 0 && PromiseMemo.offerAllowed(offers, 71, 13000, 2), "next day starts with a fresh count");
+        ok(PromiseMemo.markOffer(offers, 71, 13000) && PromiseMemo.offerCount(offers, 71) == 1 && PromiseMemo.offerCount(offers, 70) == 0, "day rollover resets the count before incrementing");
+        ok(!PromiseMemo.offerAllowed(offers, 71, 13000, 2) && PromiseMemo.offerAllowed(offers, 71, 19000, 2), "day rollover still keeps the 6000 gap");
+        var refund = new CompoundTag();
+        PromiseMemo.markOffer(refund, 5, 100);
+        PromiseMemo.markOffer(refund, 5, 6200);
+        PromiseMemo.refundOffer(refund, 6);
+        ok(PromiseMemo.offerCount(refund, 5) == 2, "refund on another day changes nothing");
+        PromiseMemo.refundOffer(refund, 5);
+        ok(PromiseMemo.offerCount(refund, 5) == 1 && !PromiseMemo.offerAllowed(refund, 5, 6200, 1), "refund returns a slot but offerLast stays put");
+        ok(PromiseMemo.offerAllowed(refund, 5, 12200, 2), "refunded slot is usable after the gap");
+        PromiseMemo.refundOffer(refund, 5);
+        PromiseMemo.refundOffer(refund, 5);
+        ok(PromiseMemo.offerCount(refund, 5) == 0 && !PromiseMemo.offerAllowed(refund, 5, 6200, 1) && PromiseMemo.offerAllowed(refund, 5, 12200, 1), "refund never goes below zero and still keeps the 6000 gap");
+        PromiseMemo.refundOffer(null, 1);
+        ok(!PromiseMemo.offerAllowed(null, 1, 0, 2) && !PromiseMemo.markOffer(null, 1, 0) && PromiseMemo.offerCount(null, 1) == 0, "offer methods are null safe");
+        var legacy = new CompoundTag();
+        var lroot = new CompoundTag();
+        lroot.putInt("v", 1);
+        lroot.putLong("proposedDay", 70);
+        legacy.put("promiseMemo", lroot);
+        ok(PromiseMemo.offerCount(legacy, 70) == 1 && !PromiseMemo.offerAllowed(legacy, 70, 0, 1) && PromiseMemo.offerAllowed(legacy, 70, 0, 2), "legacy proposedDay==today counts as one offer today");
+        ok(PromiseMemo.offerCount(legacy, 71) == 0 && PromiseMemo.offerAllowed(legacy, 71, 0, 1), "legacy proposedDay on another day does not block");
+        ok(PromiseMemo.markOffer(legacy, 70, 1000) && PromiseMemo.offerCount(legacy, 70) == 2, "legacy day can still receive a second offer");
+        ok(PromiseMemo.markProposed(legacy, 71) && PromiseMemo.offerCount(legacy, 71) == 0, "proposedDay keeps its old write behavior but no longer limits offers");
+
         // ---- 7. addEcho types, durations, dedupe ----
         var echo = new CompoundTag();
         long now = 10000;
@@ -180,7 +216,10 @@ public class PromiseMemoCheck {
         PromiseMemo.lapsed(future, 8);
         PromiseMemo.mentioned(future, 7, 7000);
         PromiseMemo.clearRenew(future);
-        ok(future.getCompound("promiseMemo").toString().equals(before) && future.getCompound("promiseMemo").getInt("v") == 2, "v>1 every write leaves tag untouched");
+        ok(!PromiseMemo.offerAllowed(future, 71, 100000, 2), "v>1 offerAllowed returns false even when legacy proposedDay counted one offer");
+        ok(!PromiseMemo.markOffer(future, 72, 1000), "v>1 markOffer returns false");
+        PromiseMemo.refundOffer(future, 71);
+        ok(PromiseMemo.offerCount(future, 72) == 0 && future.getCompound("promiseMemo").toString().equals(before) && future.getCompound("promiseMemo").getInt("v") == 2, "v>1 every write leaves tag untouched");
 
         // ---- edge 1: clock rollback and negative times ----
         var back = new CompoundTag();
@@ -207,10 +246,13 @@ public class PromiseMemoCheck {
         PromiseMemo.lapsed(trip, 5);
         PromiseMemo.mentioned(trip, 2, 7000);
         PromiseMemo.usedRecall(trip, 3, 7100);
+        PromiseMemo.markOffer(trip, 72, 50000);
+        PromiseMemo.markOffer(trip, 72, 56000);
         var copy = roundTrip(trip);
         ok(copy.getCompound("promiseMemo").toString().equals(trip.getCompound("promiseMemo").toString()), "NBT round trip preserves promiseMemo tag");
         ok(PromiseMemo.echoes(copy, 7200).equals(PromiseMemo.echoes(trip, 7200)), "echoes equal after round trip");
         ok(PromiseMemo.declineCooling(copy, PromiseCategory.WAIT_RETURN, 7200) && !PromiseMemo.markProposed(copy, 71) && PromiseMemo.nextMention(copy).orElse(-1) == 5 && PromiseMemo.renewable(copy, 7201).orElse(-1) == 2 && PromiseMemo.weight(copy, PromiseCategory.GO_PLACE, 7200) == 2, "cooldown, quota, queue, renewal and weight survive round trip");
+        ok(PromiseMemo.offerCount(copy, 72) == 2 && !PromiseMemo.offerAllowed(copy, 72, 61999, 3) && !PromiseMemo.offerAllowed(copy, 72, 62000, 2) && PromiseMemo.offerAllowed(copy, 72, 62000, 3), "offer quota and 6000 gap survive round trip");
 
         // ---- performance: 1000 delta + recallReady calls ----
         var perfBook = new CompoundTag();
@@ -229,6 +271,6 @@ public class PromiseMemoCheck {
         double elapsedMs = (System.nanoTime() - start) / 1_000_000.0;
         ok(acc > 0 && elapsedMs < 20, "1000 delta+recallReady calls under 20 ms, was " + elapsedMs);
 
-        System.out.println("PromiseMemo: " + checks + " assertions passed; bonded/cooldown/quota, echo durations/dedupe/caps, recallReady/usedRecall, weight, mention queue, renewal, tolerance, read-only v>1, rollback, NBT round trip; 1000 delta+recallReady in " + String.format("%.2f", elapsedMs) + " ms");
+        System.out.println("PromiseMemo: " + checks + " assertions passed; bonded/cooldown/quota, offer quota/day reset/6000 gap/refund/legacy proposedDay, echo durations/dedupe/caps, recallReady/usedRecall, weight, mention queue, renewal, tolerance, read-only v>1, rollback, NBT round trip; 1000 delta+recallReady in " + String.format("%.2f", elapsedMs) + " ms");
     }
 }

@@ -37,6 +37,7 @@ public final class MaidConfig {
     public static final ModConfigSpec.BooleanValue AUTONOMY;
     public static final ModConfigSpec.BooleanValue DAILY_REFLECTION;
     public static final ModConfigSpec.IntValue LIFE_AI_SECONDS;
+    public static final ModConfigSpec.IntValue PROMISE_OFFERS_PER_DAY;
     public static final ModConfigSpec.BooleanValue FARM_ASSIST;
     public static final ModConfigSpec.ConfigValue<String> REMOTE_CHAT_LANGUAGE;
     public static final ModConfigSpec.BooleanValue REMOTE_CHAT_ENABLED;
@@ -92,6 +93,8 @@ public final class MaidConfig {
                 .define("dailyReflection",true);
         LIFE_AI_SECONDS=BUILDER.comment("同一主人生活反应、同伴对话、每日反思共享的模型请求最小间隔（秒）。")
                 .defineInRange("lifeAISeconds",45,10,600);
+        PROMISE_OFFERS_PER_DAY=BUILDER.comment("女仆每天最多主动约主人的次数（两次之间至少隔 5 分钟；0 表示关闭主动提议）。")
+                .defineInRange("promiseOffersPerDay",2,0,4);
         LIFE_VISITS=BUILDER.comment("空闲时短距离靠近主人、同伴或动物互动。关闭后不再发起生活小任务。")
                 .define("lifeVisits",true);
         COMPANIONS=BUILDER.comment("同主人女仆之间的关心与双人对话。").define("companions",true);
