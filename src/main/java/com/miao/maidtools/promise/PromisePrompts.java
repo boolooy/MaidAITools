@@ -144,9 +144,14 @@ public final class PromisePrompts {
 
     /**
      * promise.propose output: strict PROPOSE_V1 first; if that fails, a literal "pick|" header prefix is
-     * dropped, and "pick|c1" followed by a pipe-free line is read as c1|that line. Schema checks still apply.
+     * dropped, and "pick|c1" followed by a pipe-free line is read as c1|that line. For a single candidate,
+     * a remaining "pick|<line>" or a bare speech line is retried as "c1|<line>". Schema checks still apply.
      */
     public static Optional<Map<String, String>> proposeOutput(String raw) {
+        return proposeOutput(raw, 0);
+    }
+
+    public static Optional<Map<String, String>> proposeOutput(String raw, int candidateCount) {
         if (raw == null) return Optional.empty();
         Optional<Map<String, String>> strict = PROPOSE_V1.parse(raw);
         if (strict.isPresent()) return strict;
@@ -156,15 +161,39 @@ public final class PromisePrompts {
             String line = lines.get(i);
             if (line.indexOf('|') >= 0 && !isHint(line, PROPOSE_HINT)) { index = i; break; }
         }
-        if (index < 0) return Optional.empty();
-        var prefix = PICK_PREFIX.matcher(lines.get(index));
-        if (!prefix.find()) return PROPOSE_V1.parse(lines.get(index));
-        String rest = lines.get(index).substring(prefix.end()).strip();
-        if (rest.indexOf('|') < 0) {
-            if (index + 1 >= lines.size() || lines.get(index + 1).indexOf('|') >= 0) return Optional.empty();
-            rest = rest + "|" + lines.get(index + 1);
+        if (index >= 0) {
+            Optional<Map<String, String>> relaxed;
+            var prefix = PICK_PREFIX.matcher(lines.get(index));
+            if (!prefix.find()) {
+                relaxed = PROPOSE_V1.parse(lines.get(index));
+            } else {
+                String rest = lines.get(index).substring(prefix.end()).strip();
+                if (rest.indexOf('|') < 0) {
+                    if (index + 1 >= lines.size() || lines.get(index + 1).indexOf('|') >= 0) relaxed = Optional.empty();
+                    else relaxed = PROPOSE_V1.parse(rest + "|" + lines.get(index + 1));
+                } else {
+                    relaxed = PROPOSE_V1.parse(rest);
+                }
+            }
+            if (relaxed.isPresent()) return relaxed;
         }
-        return PROPOSE_V1.parse(rest);
+        if (candidateCount == 1) {
+            String first = null;
+            for (String line : lines) {
+                if (!isHint(line, PROPOSE_HINT)) { first = line; break; }
+            }
+            if (first == null) return Optional.empty();
+            String speech;
+            if (first.indexOf('|') >= 0) {
+                String[] parts = first.split("\\|", -1);
+                if (parts.length != 2 || !parts[0].strip().equalsIgnoreCase("pick")) return Optional.empty();
+                speech = parts[1].strip();
+            } else {
+                speech = first.strip();
+            }
+            return PROPOSE_V1.parse("c1|" + speech);
+        }
+        return Optional.empty();
     }
 
     private static List<String> contentLines(String raw) {

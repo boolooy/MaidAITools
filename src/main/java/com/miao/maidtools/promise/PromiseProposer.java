@@ -150,10 +150,12 @@ public final class PromiseProposer {
         Runnable refund = () -> {
             if (!refunded[0]) {
                 refunded[0] = true;
-                PromiseMemo.refundOffer(writeBook, day);
+                long refundNow = now;
+                try { refundNow = Math.max(now, m.level().getGameTime()); } catch (RuntimeException ignored) { }
+                PromiseMemo.refundOffer(writeBook, day, refundNow);
             }
         };
-        boolean sent = LlmGateway.submit(call, PromisePrompts::proposeOutput,
+        boolean sent = LlmGateway.submit(call, raw -> PromisePrompts.proposeOutput(raw, offered.size()),
                 parsed -> onParsed(server, ownerId, m.getUUID(), offered, parsed, facts, watchlist),
                 () -> {
                     refund.run();

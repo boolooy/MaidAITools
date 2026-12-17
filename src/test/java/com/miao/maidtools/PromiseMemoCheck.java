@@ -83,15 +83,33 @@ public class PromiseMemoCheck {
         var refund = new CompoundTag();
         PromiseMemo.markOffer(refund, 5, 100);
         PromiseMemo.markOffer(refund, 5, 6200);
-        PromiseMemo.refundOffer(refund, 6);
+        PromiseMemo.refundOffer(refund, 6, 6200);
         ok(PromiseMemo.offerCount(refund, 5) == 2, "refund on another day changes nothing");
-        PromiseMemo.refundOffer(refund, 5);
-        ok(PromiseMemo.offerCount(refund, 5) == 1 && !PromiseMemo.offerAllowed(refund, 5, 6200, 1), "refund returns a slot but offerLast stays put");
-        ok(PromiseMemo.offerAllowed(refund, 5, 12200, 2), "refunded slot is usable after the gap");
-        PromiseMemo.refundOffer(refund, 5);
-        PromiseMemo.refundOffer(refund, 5);
-        ok(PromiseMemo.offerCount(refund, 5) == 0 && !PromiseMemo.offerAllowed(refund, 5, 6200, 1) && PromiseMemo.offerAllowed(refund, 5, 12200, 1), "refund never goes below zero and still keeps the 6000 gap");
-        PromiseMemo.refundOffer(null, 1);
+        PromiseMemo.refundOffer(refund, 5, 6200);
+        ok(PromiseMemo.offerCount(refund, 5) == 1 && !PromiseMemo.offerAllowed(refund, 5, 6799, 2)
+                && PromiseMemo.offerAllowed(refund, 5, 6800, 2), "refund returns a slot; retry blocked for 599 ticks, allowed at 600");
+        ok(!PromiseMemo.offerAllowed(refund, 5, 6800, 1), "refunded slot still respects the daily quota");
+        PromiseMemo.refundOffer(refund, 5, 6800);
+        PromiseMemo.refundOffer(refund, 5, 6800);
+        ok(PromiseMemo.offerCount(refund, 5) == 0 && !PromiseMemo.offerAllowed(refund, 5, 6800, 1)
+                && !PromiseMemo.offerAllowed(refund, 5, 7399, 1) && PromiseMemo.offerAllowed(refund, 5, 7400, 1),
+                "refund never goes below zero and the next retry is 600 ticks after the latest refund");
+        var refundTimeout = new CompoundTag();
+        PromiseMemo.markOffer(refundTimeout, 5, 1000);
+        PromiseMemo.refundOffer(refundTimeout, 5, 1240); // timeout 240 ticks after the offer
+        ok(PromiseMemo.offerCount(refundTimeout, 5) == 0 && !PromiseMemo.offerAllowed(refundTimeout, 5, 1839, 1)
+                && PromiseMemo.offerAllowed(refundTimeout, 5, 1840, 1),
+                "timeout refund allows a retry at exactly 600 ticks after the refund, not 599");
+        var refundCrossDay = new CompoundTag();
+        PromiseMemo.markOffer(refundCrossDay, 5, 1000);
+        PromiseMemo.refundOffer(refundCrossDay, 6, 20000);
+        ok(PromiseMemo.offerCount(refundCrossDay, 5) == 1 && !PromiseMemo.offerAllowed(refundCrossDay, 5, 6999, 2)
+                && PromiseMemo.offerAllowed(refundCrossDay, 5, 7000, 2),
+                "refunding another day leaves the original offerLast untouched");
+        ok(PromiseMemo.markOffer(refundTimeout, 6, 20000) && PromiseMemo.offerCount(refundTimeout, 6) == 1
+                && !PromiseMemo.offerAllowed(refundTimeout, 6, 20000, 2) && PromiseMemo.offerAllowed(refundTimeout, 6, 26000, 2),
+                "day rollover after a refund still resets the quota and keeps the 6000 gap");
+        PromiseMemo.refundOffer(null, 1, 0);
         ok(!PromiseMemo.offerAllowed(null, 1, 0, 2) && !PromiseMemo.markOffer(null, 1, 0) && PromiseMemo.offerCount(null, 1) == 0, "offer methods are null safe");
         var legacy = new CompoundTag();
         var lroot = new CompoundTag();
@@ -250,7 +268,7 @@ public class PromiseMemoCheck {
         PromiseMemo.clearRenew(future);
         ok(!PromiseMemo.offerAllowed(future, 71, 100000, 2), "v>1 offerAllowed returns false even when legacy proposedDay counted one offer");
         ok(!PromiseMemo.markOffer(future, 72, 1000), "v>1 markOffer returns false");
-        PromiseMemo.refundOffer(future, 71);
+        PromiseMemo.refundOffer(future, 71, 100000);
         ok(PromiseMemo.offerCount(future, 72) == 0 && future.getCompound("promiseMemo").toString().equals(before) && future.getCompound("promiseMemo").getInt("v") == 2, "v>1 every write leaves tag untouched");
         var futureRewards = new CompoundTag();
         var fr = new CompoundTag();

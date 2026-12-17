@@ -217,9 +217,10 @@ public final class PromiseRitualRunner {
         for (PromiseRitual.Event event : events) {
             if (event instanceof PromiseRitual.Invite) {
                 String line = PromiseText.inviteLine(session.condition);
-                if (!PromiseBridge.ritualBubble(maid, line)) {
-                    String name = maid.getName().getString();
-                    PromiseBridge.tell(owner, "[" + name + "] " + line + "（站到她身边就开始；说‘下次吧’可以作罢）");
+                PromiseBridge.ritualBubble(maid, line);
+                if (owner != null) {
+                    owner.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                            PromiseText.inviteChatLine(maid.getName().getString(), session.condition)));
                 }
             } else if (event instanceof PromiseRitual.HoldStart) {
                 release(session, maid);

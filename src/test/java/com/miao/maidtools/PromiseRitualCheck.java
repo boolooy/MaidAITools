@@ -1,9 +1,11 @@
 package com.miao.maidtools;
 
+import com.miao.maidtools.promise.PromiseCondition;
 import com.miao.maidtools.promise.PromiseRitual;
 import com.miao.maidtools.promise.PromiseRitual.AbortReason;
 import com.miao.maidtools.promise.PromiseRitual.Phase;
 import com.miao.maidtools.promise.PromiseRitual.Trigger;
+import com.miao.maidtools.promise.PromiseText;
 import java.util.List;
 
 public class PromiseRitualCheck {
@@ -98,19 +100,30 @@ public class PromiseRitualCheck {
         ok(has(arrived, PromiseRitual.HoldStart.class), "invite enters hold when owner close");
         ok(beat(arrived, 1) == null && invite.invited(), "invite does not play beat 1 on the invite tick");
         ok(invite.firstBeatTick() == 60, "invite first beat delay is 60");
-        int invBeat1 = -1, invBeat2 = -1, invBeat3 = -1, invDone = -1;
+        int invBeat1 = -1, invBeat2 = -1, invBeat3 = -1, invDone = -1, repeatInvites = 0;
         for (int t = 1; t <= 600; t++) {
             List<PromiseRitual.Event> events = invite.tick(hold());
+            if (has(events, PromiseRitual.Invite.class)) repeatInvites++;
             if (beat(events, 1) != null) invBeat1 = t;
             if (beat(events, 2) != null) invBeat2 = t;
             if (beat(events, 3) != null) invBeat3 = t;
             if (has(events, PromiseRitual.Done.class)) invDone = t;
         }
+        ok(repeatInvites == 0, "INVITE event is emitted only once, not repeated with the beats");
         ok(invBeat1 == 60, "INVITE beat 1 at hold+60, got " + invBeat1);
         ok(invBeat2 == 260, "INVITE beat 2 at hold+260, got " + invBeat2);
         ok(invBeat3 == 460, "INVITE beat 3 at hold+460, got " + invBeat3);
         ok(invDone == 600, "INVITE still done at hold+600, got " + invDone);
         ok(invite.holdTicks() == 600 && invite.phase() == Phase.DONE, "INVITE holds 600 ticks total");
+
+        // ---- T-M1-14a: invite bubble line + one-time chat hint ----
+        PromiseCondition rainCond = PromiseCondition.parse("weather", "rain").orElseThrow();
+        ok(PromiseText.inviteHint().equals("（站到她身边就开始；说“下次吧”可以作罢）"), "invite chat hint exact");
+        ok(PromiseText.inviteChatLine("新春酒狐", rainCond).equals("[新春酒狐] 说好一起看雨的，就是现在！（站到她身边就开始；说“下次吧”可以作罢）"),
+                "invite chat line has maid name, invite line and hint");
+        ok(!PromiseText.inviteLine(rainCond).contains("站到她身边"), "bubble invite line stays clean without the chat hint");
+        ok(PromiseText.inviteChatLine("  ", null).equals("[女仆] 说好的事，就是现在！（站到她身边就开始；说“下次吧”可以作罢）"),
+                "invite chat line handles blank name and null condition");
 
         // ---- 3. invite timeout after 1200 ticks ----
         PromiseRitual inviteWait = new PromiseRitual(Trigger.INVITE);

@@ -97,6 +97,17 @@ public final class PromiseText {
         };
     }
 
+    /** One-time chat hint appended to the invite line when the invitation bubble is shown. */
+    public static String inviteHint() {
+        return "（站到她身边就开始；说“下次吧”可以作罢）";
+    }
+
+    /** Chat line shown once on INVITE: "[女仆名] <邀请台词>（站到她身边就开始；说“下次吧”可以作罢）". */
+    public static String inviteChatLine(String maidName, PromiseCondition cond) {
+        String name = maidName == null || maidName.isBlank() ? "女仆" : maidName.strip();
+        return "[" + name + "] " + inviteLine(cond) + inviteHint();
+    }
+
     public static String notYetLine(PromiseCondition cond) {
         String value = cond == null ? "" : String.valueOf(cond.value());
         return switch (value) {

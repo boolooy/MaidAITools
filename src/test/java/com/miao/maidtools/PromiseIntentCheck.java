@@ -271,6 +271,37 @@ public class PromiseIntentCheck {
         ok(PromisePrompts.proposeOutput("pick|c9|超出范围").isEmpty() && PromisePrompts.proposeOutput("pick|c1|" + "字".repeat(41)).isEmpty(), "relaxed result still schema-checked");
         ok(PromisePrompts.proposeOutput("pick|c1").isEmpty() && PromisePrompts.proposeOutput("pick|c1\nc2|别的").isEmpty() && PromisePrompts.proposeOutput("我选c1|好").isEmpty(), "no line, piped next line, or no prefix rejected");
 
+        // ---- T-M1-14a: single-candidate fallback only when candidateCount == 1 ----
+        String evalSingle = "pick|3天内陪我去东北方约120格、去过3次那地方，上次都5天前了。";
+        var singlePick = PromisePrompts.proposeOutput(evalSingle, 1).orElseThrow();
+        ok(singlePick.get("pick").equals("c1") && singlePick.get("line").equals("3天内陪我去东北方约120格、去过3次那地方，上次都5天前了。"),
+                "eval single-candidate pick|line parses as c1 when count=1");
+        ok(PromisePrompts.proposeOutput(evalSingle, 2).isEmpty() && PromisePrompts.proposeOutput(evalSingle).isEmpty(),
+                "single-candidate pick|line is rejected for count=2 or the 1-arg default");
+        var singlePlain = PromisePrompts.proposeOutput("主人，3天内陪我去看日出吧", 1).orElseThrow();
+        ok(singlePlain.get("pick").equals("c1") && singlePlain.get("line").equals("主人，3天内陪我去看日出吧"),
+                "bare speech line parses as c1|line when count=1");
+        ok(PromisePrompts.proposeOutput("主人，3天内陪我去看日出吧", 2).isEmpty()
+                && PromisePrompts.proposeOutput("主人，3天内陪我去看日出吧").isEmpty(),
+                "bare speech line is rejected without a single candidate");
+        var singleUpper = PromisePrompts.proposeOutput("PICK | 主人，一起看雨吧", 1).orElseThrow();
+        ok(singleUpper.get("pick").equals("c1") && singleUpper.get("line").equals("主人，一起看雨吧"),
+                "single-candidate fallback is case/space tolerant");
+        var singleHint = PromisePrompts.proposeOutput("pick|line\n3天内陪我去看日出吧", 1).orElseThrow();
+        ok(singleHint.get("pick").equals("c1") && singleHint.get("line").equals("3天内陪我去看日出吧"),
+                "single-candidate fallback skips the echoed hint");
+        ok(PromisePrompts.proposeOutput("pick|" + "字".repeat(41), 1).isEmpty()
+                && PromisePrompts.proposeOutput("字".repeat(41), 1).isEmpty(),
+                "single-candidate fallback still enforces the 40 code point cap");
+        ok(PromisePrompts.proposeOutput("pick|主人|多一段", 1).isEmpty()
+                && PromisePrompts.proposeOutput("pick|c9|超出范围", 1).isEmpty()
+                && PromisePrompts.proposeOutput("我选c1|好", 1).isEmpty(),
+                "single-candidate fallback still rejects extra pipes and non-pick prefixes");
+        ok(PromisePrompts.proposeOutput("c2|主人，一起看日出吧", 1).orElseThrow().get("pick").equals("c2"),
+                "existing relaxed result is kept before single-candidate fallback");
+        ok(PromisePrompts.proposeOutput("pick|c1|喂，主人，好呀", 1).orElseThrow().get("line").equals("喂，主人，好呀"),
+                "existing pick|cN|line leniency is kept for a single candidate");
+
         // ---- performance: likely + interpret ----
         var parsed = PromisePrompts.PARSE_V1.parse("GIVE_ITEM|红色的花|3|0.8").orElseThrow();
         int hits = 0;

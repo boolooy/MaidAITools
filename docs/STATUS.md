@@ -2,16 +2,14 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-18（T-M1-13/14 审查通过；T-M1-14a 小修交执行者；之后 T-M1-15 第二轮试玩）
+- 更新：2026-12-18（T-M1-14a 提议与邀请小修完成，待审查）
 - 当前里程碑：**M1 约定原型**
-- 已部署版本：r60.1 + T-M0-05 + T-M1-04..14（含 12a），SHA256 `D52CBB43DC623446ECB693428371FFDE08044E41E16AFB9AAE4F91BB3B856172`
+- 已部署版本：r60.1 + T-M0-05 + T-M1-04..14（含 12a、14a），SHA256 `1BBC7A5DAB3D1DCF4370A951C4F84A30155D4F3EA9C4CE55EF38F6C16878F9AE`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
 
 ## 待开始（可领取）
 
-| 任务 | 依赖 | 备注 |
-|---|---|---|
-| T-M1-14a 提议与邀请小修 | T-M1-14 | 见 `docs/tasks/T-M1-14a-offer-polish.md`；执行者 deepseek-flash |
+（无）
 
 ## 等待依赖
 
@@ -25,7 +23,9 @@
 
 ## 待审查
 
-（无）
+| 任务 | 执行者提交说明 |
+|---|---|
+| T-M1-14a 提议与邀请小修 | `PromiseMemo.refundOffer(book, day, now)` 退还名额时以 `max(now, 原 offerLast)` 为基准将 `offerLast` 设为 `基准 - 6000 + 600`（正常超时/立即退还后 599 tick 不允许、600 tick 允许；时钟回退不早于原基准；异日退还和换日逻辑不变），`PromiseProposer` 同步传入退还时游戏时间；`PromisePrompts.proposeOutput(raw, candidateCount)` 保留单参重载（等价 count=0），严格/原放宽失败后仅在 `candidateCount==1` 时把首个非提示行 `pick|<台词>` 或一段无 `|` 台词按 `c1|<台词>` 再过 schema（含大小写/空白容忍、40 码点/额外 `|`/前缀仍校验），`PromiseProposer` 传入实际候选数；`llm-eval/promise.propose` 断言与 `metrics.py` 同步该规则（仅 `picks` 只有 1 个时）；邀请阶段气泡显示 `inviteLine` 同时在聊天栏发一次 `[女仆名] <邀请台词>（站到她身边就开始；说“下次吧”可以作罢）`（`PromiseText.inviteHint/inviteChatLine`；静默只发聊天，Invite 状态机只发一次）；`PromiseMemoCheck` 106、`PromiseIntentCheck` 150、`PromiseRitualCheck` 1751 断言（共新增 18）；离线 35 组通过；`promptfoo validate config` 通过、旧 echo 正例 17/17 反例 8/8、单候选新 echo 正例 4/4 反例 5/5；部署 `1BBC7A5D…`；未实机（任务由审查方实机验收）。 |
 
 ## 已完成
 
@@ -63,5 +63,5 @@
 
 ## 建议领取顺序
 
-T-M1-14a → T-M1-15（第二轮试玩，需用户 + 至少 1 名其他试玩者）。
+T-M1-14a 待审查；T-M1-15（第二轮试玩，需用户 + 至少 1 名其他试玩者）。
 T-M1-04 起每个任务都需要占用游戏实机测试（DEV02/MAIDTEST），部署前确认游戏已退出。

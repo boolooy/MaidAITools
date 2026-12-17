@@ -35,16 +35,37 @@ defaultTest:
       value: |-
         const raw = String(output ?? '').replace(/```/g, '').replace(/^\uFEFF/, '').trim();
         const lines = raw.split(/\r?\n/).map(s => s.trim().replace(/｜/g, '|')).filter(Boolean);
+        const offered = String(context.vars.picks || 'c1').split(',').map(s => s.trim()).filter(Boolean);
+        const picks = offered.concat('NONE');
         const idx = lines.findIndex(s => s.includes('|') && s.replace(/ /g, '').toLowerCase() !== 'pick|line');
         let line = idx >= 0 ? lines[idx] : '';
         // T-M1-10 放宽：去掉字面的 pick| 前缀；只剩编号时与下一行（不含 |）组合（与 PromisePrompts.proposeOutput 一致）
         if (/^pick\s*\|/i.test(line) && !/^(c[1-4]|NONE)\|/.test(line)) { line = line.replace(/^pick\s*\|\s*/i, ''); if (!line.includes('|') && lines[idx + 1] && !lines[idx + 1].includes('|')) line = line + '|' + lines[idx + 1]; }
-        const parts = line.split('|').map(s => s.trim());
-        const text = parts[1] || '';
-        const cp = [...text].length;
-        const picks = String(context.vars.picks || 'c1').split(',').map(s => s.trim()).filter(Boolean).concat('NONE');
-        const schemaOk = parts.length === 2 && picks.includes(parts[0]) && cp >= 1 && cp <= 40
-          && !/[\u0000-\u001f\u00a7|]/.test(text) && !/https?:\/\//i.test(text);
+        const parseShape = (value) => {
+          const parts = value.split('|').map(s => s.trim());
+          const body = parts[1] || '';
+          const cp = [...body].length;
+          const shape = parts.length === 2 && picks.includes(parts[0]) && cp >= 1 && cp <= 40
+            && !/[\u0000-\u001f\u00a7|]/.test(body) && !/https?:\/\//i.test(body);
+          return { body, shape };
+        };
+        let parsed = parseShape(line);
+        // T-M1-14a 单候选放宽：严格与原有放宽都失败后，pick|台词 或单独一行台词按 c1|台词 再验一次 schema
+        if (!parsed.shape && offered.length === 1) {
+          const first = lines.find(s => s.replace(/ /g, '').toLowerCase() !== 'pick|line');
+          if (first) {
+            let speech = '';
+            if (first.includes('|')) {
+              const p = first.split('|').map(s => s.trim());
+              if (p.length === 2 && p[0].toLowerCase() === 'pick') speech = p[1];
+            } else {
+              speech = first;
+            }
+            if (speech) parsed = parseShape('c1|' + speech);
+          }
+        }
+        const text = parsed.body;
+        const schemaOk = parsed.shape;
         const allowed = String(context.vars.numbers || '3').split(',').map(s => s.trim()).filter(Boolean).map(Number);
         const nums = text.match(/\d+/g) || [];
         const numsOk = nums.every(n => allowed.includes(Number(n)));

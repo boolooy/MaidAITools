@@ -89,11 +89,16 @@ public final class PromiseMemo {
     }
 
     /** Gives back one slot when an offer was not sent (or timed out before reaching the model). */
-    public static void refundOffer(CompoundTag book, long day) {
+    public static void refundOffer(CompoundTag book, long day, long now) {
         State s = open(book);
         if (book == null || s.readOnly) return;
         if (s.offerCount <= 0 || s.offerDay != day) return;
         s.offerCount--;
+        if (s.hasOfferLast) {
+            // Allow a retry 600 ticks after this refund, without letting a clock rollback move it earlier.
+            long at = Math.max(now, s.offerLast);
+            s.offerLast = at - OFFER_GAP + 600L;
+        }
         save(book, s);
     }
 

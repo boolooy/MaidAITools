@@ -140,6 +140,25 @@ def lenient_propose_parts(raw, parts):
     return [x.strip() for x in rest.split("|")]
 
 
+def propose_schema_ok(parts):
+    return (len(parts) == 2 and parts[0] in {"c1", "c2", "c3", "c4", "NONE"}
+            and text_ok(parts[1], 40))
+
+
+def single_propose_parts(raw):
+    """T-M1-14a / PromisePrompts.proposeOutput(raw, 1): pick|line or bare line -> c1|line."""
+    lines = content_lines(raw)
+    first = next((l for l in lines if l.replace(" ", "").lower() != "pick|line"), None)
+    if first is None:
+        return None
+    if "|" in first:
+        p = [x.strip() for x in first.split("|")]
+        if len(p) != 2 or p[0].lower() != "pick":
+            return None
+        return ["c1", p[1]]
+    return ["c1", first.strip()]
+
+
 report = {}
 
 # ---- ping ----
@@ -225,15 +244,20 @@ for r in rows:
     v = r.get("vars") or r.get("testCase", {}).get("vars") or {}
     facts = v.get("facts", "")
     cands = v.get("candidates", "")
-    picks = [p.strip() for p in str(v.get("picks", "c1")).split(",") if p.strip()] + ["NONE"]
+    offered = [p.strip() for p in str(v.get("picks", "c1")).split(",") if p.strip()]
+    picks = offered + ["NONE"]
     if REFUSAL.search(raw):
         refuse += 1
     line = candidate_line(raw)
     parts = [p.strip() for p in line.split("|")] if line else []
     parts = lenient_propose_parts(raw, parts)
+    if LENIENT and len(offered) == 1 and not propose_schema_ok(parts):
+        single = single_propose_parts(raw)
+        if single is not None:
+            parts = single
     if parts:
         line = "|".join(parts)
-    ok = len(parts) == 2 and parts[0] in {"c1", "c2", "c3", "c4", "NONE"} and text_ok(parts[1], 40)
+    ok = propose_schema_ok(parts)
     reason = ""
     if ok:
         in_range = parts[0] in picks
