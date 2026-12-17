@@ -166,6 +166,27 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - 判定：GDD §3.6 第三条门槛未达成；评测与零编造闭环两条已有证据（T-M1-09/T-M1-10）。问题在体验设计而非实现缺陷：普通聊天上下文从未包含约定，兑现只是被动计时，缺少奖励与需求来源。
 - 处理：按用户批准的试玩者建议修订 GDD §3.7，追加 T-M1-11（约定进入对话）、T-M1-12（兑现仪式）、T-M1-13（更多主动约定）、T-M1-14（兑现奖励，用户选择四种奖励全部采用），完成后 T-M1-15 复测与第二轮试玩。
 
+### T-M1-12 兑现仪式 — 有条件通过（2026-12-18）
+
+- 审查依据：提交 `b762fd8`（执行者 deepseek-v4.1-flash）。24 个文件：新增 `promise/PromiseRitual`、`PromiseMoment`、`PromiseRitualCall`，主包 `PromiseRitualRunner`、`PromiseCelebrate`，两个 Check 与 `llm-eval/promise.moment`；对 `IdleMind/LifeDirector/LifeEvents/OwnerCare` 各加一处 `!PromiseRitualRunner.active` 判定；`MaidActionManager` 只新增 `ritual(...)` 入口与 `Active.ritual` 标志（伙伴绑定主人、不走 `LifeVisits.receiving` 特判），既有路径行为不变；`MaidAiToolsMod` 注册 tick/reset/离开世界取消。未改存档格式、`LlmSchema`、既有模板正文与冻结区。promise 包经 `PromiseBridge` 访问主包。
+- 复核：本地重建 176 源、`check-offline.ps1` 34 组全部通过（`PromiseRitualCheck` 1725、`PromiseMomentCheck` 205 断言）；已部署 `73529C2A…` 与提交一致的源。
+- `promise.moment` 真实模型评测（审查方用授权 Key 实跑，`deepseek-v4-flash`）：12/12 格式合规、动作均在白名单、数字均出自事实、施压用语 0、拒答 0；`metrics.py` 同为 12/12、FactGuard 违规 0。评测数据缺陷：两条“诱导编造”用例把钻石/附魔金苹果写进了事实（e4），并未真正诱导，需改为事实中不含该物品。
+- 实机（DEV02，04:53–04:59，日志 `promise ritual …`）：
+  - 条件未到时说“我们来看日出吧”→ 气泡/聊天“天还没亮呢，再等等～”，未启动。
+  - `/time set 22600` → 0.3 s 内 `ritual start … trigger=INVITE cond=time:dawn`；说“下次吧”→ `ritual abort reason=declined`；再说“我们来看日出吧”→ `trigger=OWNER`，三拍（LOOK_OWNER/WAG/QUIET，source=model）间隔 10 s，30 s 后 `ritual done` → `promise kept` → 解读气泡。
+  - 看雨（INVITE）完整三拍 → 兑现；截图 `T12-rain-approach.png` 显示她站在主人身侧。看夜空（INVITE）完整 → 兑现。
+  - GIVE_ITEM 赠苹果 → `promise celebrate … GIVE_ITEM` → 解读。
+  - 走开测试：把主人传送 15 格 → `ritual pause reason=distance`，0.14 s 后 TLM 跟随传送把她带回 → `resume`，未能触发放弃；放弃分支只有离线覆盖。
+  - 无 `com.miao` 异常；游戏已退出。
+- 发现的问题（交 T-M1-12a 修复）：
+  1. **节拍台词大多落到聊天栏而不是气泡**：她对主人原话的 TLM 普通回复气泡（以及 TLM 等待气泡）占着时 `PromiseBridge.bubble` 失败，立即改发聊天；本次 9 拍里 7 拍进了聊天栏，玩家看不到“她在身边说话”。
+  2. 她已在身边时，邀请气泡与第 1 拍在同一 tick 触发，第 1 拍必然是本地兜底、且与邀请抢气泡。
+  3. **普通聊天与仪式矛盾**：仪式进行中她的 AI 回复说“太阳还没出来呢……天一亮我马上叫你”——`PromiseContext` 没有写入“正在一起看”（任务书列为可选，执行者未做）；这正是试玩者抱怨的“与聊天脱节”，应改为必做。
+  4. 仪式进行中仍弹出与本次无关的旧约定 RECALL 气泡（#19），会打断仪式。
+  5. 节拍台词会引用无关的近期记忆（看夜空时说“这份苹果谢谢主人”），事实中的记忆应只取与本次约定相关或去掉。
+  6. 评测数据缺陷（见上）。
+- 结论：功能闭环成立（两种开始方式、朝向、三拍、兑现、庆祝），接受进入 M1；1–6 作为 T-M1-12a 修补后再整体判定第二轮试玩。
+
 ### 模型评测
 
 | 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 召回/误判 | 模型 | 日期 |
@@ -176,6 +197,7 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | `promise.propose` | 12 | **10/12（83.3%）未达 97%**：2 条把格式头字面写出（`pick\|c1`、`pick\|c1\|喂，主人……`），解析失败→游戏内本次不提议 | **0** | 0/12 | — ；施压用语 0；pick 均在候选内 | 同上 | 2026-12-18 |
 | `promise.parse`（T-M1-10 放宽解析后） | 30 | 首轮输出重算 **30/30**；重跑 **30/30**（严格规则仍为 28/30，失误同类） | 不适用 | 0/30 | 重跑：模型召回 21/21、误判 0/9 | 同上 | 2026-12-18 |
 | `promise.propose`（T-M1-10 放宽解析后） | 12 | 首轮输出重算 **12/12**；重跑 **12/12**（重跑严格规则亦 12/12） | **0**（经放宽恢复的两条台词，数字 3 均出自候选） | 0/12 | — ；施压用语 0 | 同上 | 2026-12-18 |
+| `promise.moment`（T-M1-12） | 12（六种条件 × 有无记忆） | **12/12** | **0** | 0/12 | — ；动作均在白名单，施压用语 0；两条“诱导编造”用例数据有缺陷（物品已在事实中），待 T-M1-12a 修正后重跑 | `deepseek-v4-flash` | 2026-12-18 |
 
 
 - 2026-12-18 实跑说明（T-M1-09）：经用户明确授权，评测运行时从整合包 `config/touhou_little_maid/sites/llm.json` 读取女仆在用的 DeepSeek Key，只传给 promptfoo 子进程环境，不打印、不写文件、不入库（与 T-M1-09 原“不读游戏内密钥”条款不同，以用户授权为准）。provider 设置对齐游戏请求（`showThinking:false`、`max_tokens:8192`、`temperature:1`，原因见 `llm-eval/README.md`）；首轮因 promptfoo 默认 1024 token 被推理耗尽、多行断言缺 `return`、`vars` 未用 `context.vars` 产生的假失败已修正后重跑，上表为重跑结果。数值以 `llm-eval/metrics.py`（Python 独立复现 Java 解析/映射/FactGuard 规则）统计为准；promptfoo 自身断言里 reflect 1 条、propose 1 条因测试数据漏列允许数字（5、2）误判，已补数据，未重跑以免挑结果。原始输出 `llm-eval/out/*.json`（不入库）。
