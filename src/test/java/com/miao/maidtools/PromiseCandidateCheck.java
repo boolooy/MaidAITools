@@ -186,6 +186,13 @@ public class PromiseCandidateCheck {
         var afterDecline = PromiseCandidates.build(input("rain", 5000, null, null, null, null, Set.of(PromiseCategory.DO_TOGETHER), null));
         ok(afterDecline.isEmpty(), "declined category produces no further candidates that day");
 
+        // ---- numbers written in candidate lines are allowed for the model's invite ----
+        var written = PromiseCandidates.numbersIn(List.of("主人带一份苹果给我（3天内）", "一起去东北方约120格、去过3次、上次在5天前的地方（3天内）"));
+        ok(written.equals(Set.of(3L, 120L, 5L)), "numbersIn collects distinct digit runs including the 3-day deadline: " + written);
+        ok(PromiseCandidates.numbersIn(List.of()).isEmpty() && PromiseCandidates.numbersIn(null).isEmpty() && PromiseCandidates.numbersIn(java.util.Arrays.asList("无数字", null)).isEmpty(), "numbersIn null/empty safe");
+        ok(PromiseCandidates.numbersIn(List.of("编号1234567890123456789超长，短号42")).equals(Set.of(42L)), "numbersIn skips runs over 18 digits");
+        ok(PromiseCandidates.numbersIn(List.of("一起看日落", "主人带一份苹果给我")).isEmpty(), "lines without digits yield no numbers");
+
         // ---- performance: 2000 builds stay under 0.05 ms each ----
         var perfIn = input("clear", 5000, "minecraft:apple", "苹果", sites, null, null, Map.of(PromiseCategory.GO_PLACE, 2));
         int sink = 0;

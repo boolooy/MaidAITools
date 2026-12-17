@@ -100,10 +100,15 @@ public final class PromiseProposer {
         for (PromiseCandidates.Candidate c : candidates) if (c.label() != null && !c.label().isBlank()) facts.allowName(c.label());
         for (String n : watchlist) facts.allowName(n);
         List<String> lines = new ArrayList<>();
+        List<String> describedLines = new ArrayList<>();
         for (int i = 0; i < candidates.size(); i++) {
             PromiseCandidates.Candidate c = candidates.get(i);
-            lines.add("c" + (i + 1) + " " + PromiseText.withDays(PromiseText.describe(c.category(), c.condition(), c.label()), 3));
+            String body = PromiseText.withDays(PromiseText.describe(c.category(), c.condition(), c.label()), 3);
+            lines.add("c" + (i + 1) + " " + body);
+            describedLines.add(body);
         }
+        // Numbers written in the offered candidates (e.g. "3天内", "约120格", "去过3次") are facts for this prompt; the cN ids are not.
+        for (long n : PromiseCandidates.numbersIn(describedLines)) facts.allowNumber(n);
         String prompt = PromisePrompts.proposeV1(maidName, persona, facts, lines);
         CompoundTag writeBook = PromiseBridge.book(m, true);
         if (writeBook == null) return;

@@ -35,6 +35,28 @@ public final class PromiseCandidates {
         return 2000 + (int) Math.floorMod(h, 16001L);
     }
 
+    private static final java.util.regex.Pattern DIGITS = java.util.regex.Pattern.compile("\\d+");
+
+    /** Digit runs (<=18 digits) appearing in program-written candidate lines; her invite may quote these numbers. */
+    public static java.util.Set<Long> numbersIn(java.util.Collection<String> texts) {
+        java.util.Set<Long> out = new java.util.LinkedHashSet<>();
+        if (texts == null) return out;
+        for (String text : texts) {
+            if (text == null) continue;
+            var matcher = DIGITS.matcher(text);
+            while (matcher.find()) {
+                String digits = matcher.group();
+                if (digits.length() > 18) continue;
+                try {
+                    out.add(Long.parseLong(digits));
+                } catch (NumberFormatException ignored) {
+                    // defensive only: >18 digits were skipped above
+                }
+            }
+        }
+        return out;
+    }
+
     public static List<Candidate> build(Input in) {
         List<Candidate> out = new ArrayList<>();
         if (in == null) return out;
