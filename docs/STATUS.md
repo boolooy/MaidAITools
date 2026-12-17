@@ -2,7 +2,7 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-17（高级模型：M0 审查完成并关闭；M1 任务 T-M1-00..09 拆分完成）
+- 更新：2026-12-17（执行 Agent 完成 T-M1-01 约定数据模型，待审查）
 - 当前里程碑：**M1 约定原型**
 - 已部署版本：r60.1 + T-M0-05（`OwnerCare.quietCompany` 修复 + LLM 网关接线），SHA256 `EB3D50FB5D42529451C5C97CC37ACE4E2D2A0250F7AC26869D55035B004DB96D`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
@@ -11,7 +11,6 @@
 
 | 任务 | 依赖 | 备注 |
 |---|---|---|
-| T-M1-01 约定数据模型 | — | 纯逻辑；开工前已修订（地点键、`threshold`、PROPOSED→CANCELLED） |
 | T-M1-00 FactGuard 加固 | — | 纯逻辑；修 R-005/R-006；须在 T-M1-06 前完成 |
 
 ## 等待依赖
@@ -33,7 +32,9 @@
 
 ## 待审查
 
-（无）
+| 任务 | 执行者提交说明 |
+|---|---|
+| T-M1-01 约定数据模型 | 新增 `promise/PromiseCategory`、`PromiseState`、`PromiseParty`、`PromiseCondition`、`Promise`、`PromiseBook` 与主测试包 `PromiseCheck`（190 断言；条件解析/fits、propose/confirm/decline、进度阈值、resolve、expire、6/24 上限、存储格式、损坏条目容错、v>1 只读、时间回退、NbtIo 往返、性能 0.03–0.05ms/次）；纯逻辑未部署；构建 154 源、26 组离线测试全部通过 |
 
 ## 已完成
 
