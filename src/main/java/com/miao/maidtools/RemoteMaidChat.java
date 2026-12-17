@@ -382,7 +382,7 @@ public final class RemoteMaidChat {
     private static void forward(ServerPlayer player, EntityMaid maid, String message) {
         try {
             if (LifeJournal.preference(player,maid,message) || MiningManager.control(player,maid,message,true) || PointOrders.handle(player,maid,message) || MaidSocial.guideReply(player,maid,message)) return;
-            com.miao.maidtools.promise.PromiseIntake.observe(player, maid, message);
+            com.miao.maidtools.promise.PromiseIntake.listen(player, maid, message);
             MaidAIChatManager manager = maid.getAiChatManager();
             if (manager == null) {
                 tell(player, maid.getName().getString() + " 当前不能对话：她的 AI 聊天没有初始化。");

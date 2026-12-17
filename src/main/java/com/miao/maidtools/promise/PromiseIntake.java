@@ -40,6 +40,28 @@ public final class PromiseIntake {
 
     private record SiteRef(String key, String label, int visits, long time) {}
 
+    /**
+     * Every owner line addressed to her (GUI chat, -- remote chat, voice): a short spoken answer settles a
+     * pending promise first; anything else goes to {@link #observe}. The original AI chat always continues.
+     */
+    public static void listen(ServerPlayer owner, EntityMaid maid, String raw) {
+        try {
+            if (owner == null || maid == null || raw == null || !maid.isOwnedBy(owner)) return;
+            PromiseReply.Kind kind = PromiseReply.classify(raw);
+            if (kind != PromiseReply.Kind.NONE) {
+                Optional<String> reply = PromiseCommands.answer(owner, maid, kind == PromiseReply.Kind.YES);
+                if (reply.isPresent()) {
+                    PromiseBridge.tell(owner, reply.get());
+                    LOG.info("promise spoken answer maid={} kind={}", maid.getUUID(), kind.name());
+                    return;
+                }
+            }
+        } catch (RuntimeException ex) {
+            LOG.warn("promise listen failed: {}", ex.toString());
+        }
+        observe(owner, maid, raw);
+    }
+
     /** Observe an owner chat line addressed to her maid. Never throws and never alters the original chat. */
     public static void observe(ServerPlayer owner, EntityMaid maid, String raw) {
         try {
@@ -139,7 +161,7 @@ public final class PromiseIntake {
                     promise.category().name(), promise.condition().type(), promise.condition().value(), draft.days());
             PromiseBridge.bubble(m, "那我们说好了：" + described + "？");
             PromiseBridge.tell(p, "[" + name + "] 那我们说好了：" + PromiseText.withDays(described, draft.days())
-                    + "？回复 ---约定+ 确认，---约定- 取消。");
+                    + "？直接对她说“好呀/一言为定”或“算了”，也可回复 ---约定+ / ---约定-。");
         } catch (RuntimeException ex) {
             LOG.warn("promise intake callback failed: {}", ex.toString());
         }

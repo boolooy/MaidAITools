@@ -189,7 +189,7 @@ public final class PromiseProposer {
                     promise.category().name(), promise.condition().type(), promise.condition().value());
             PromiseBridge.bubble(m, line);
             PromiseBridge.tell(p, "[" + m.getName().getString() + "] " + line + "（约定：" + PromiseText.withDays(described, 3)
-                    + "。回复 ---约定+ 答应，---约定- 婉拒）");
+                    + "。直接说“好呀”或“下次吧”，也可回复 ---约定+ / ---约定-）");
         } catch (RuntimeException ex) {
             LOG.warn("promise propose callback failed: {}", ex.toString());
         }

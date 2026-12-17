@@ -16,7 +16,7 @@ abstract class MemoryContextMixin {
     private static void maidTools$memory(EntityMaid maid,String message,CallbackInfoReturnable<String> ci){
         try {
             String raw=ci.getReturnValue();int end=raw.indexOf("</context>");if(end<0)return;
-            String facts=LifeJournal.context(maid,message);
+            String facts=LifeJournal.context(maid,message)+com.miao.maidtools.promise.PromiseContext.chat(maid,message);
             if(!facts.isEmpty())ci.setReturnValue(raw.substring(0,end)+facts+raw.substring(end));
         }catch(RuntimeException ex){MaidAiToolsMod.LOGGER.debug("Memory context skipped",ex);}
     }

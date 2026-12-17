@@ -41,7 +41,7 @@ final class VoiceOrders {
         if(!AIConfig.STT_ENABLED.get() || !AIConfig.LLM_ENABLED.get())return;
         if(MiningManager.control(p,listener,text,false) || PointOrders.handle(p,listener,text))return;
         String result=route(p,owned,text);
-        if(result==null)listener.getAiChatManager().chat(chat.message(),chat.clientInfo(),p);
+        if(result==null){com.miao.maidtools.promise.PromiseIntake.listen(p,listener,chat.message());listener.getAiChatManager().chat(chat.message(),chat.clientInfo(),p);}
         else if(!result.isEmpty())say(p,listener,result);
     }
     static int number(String n,String unit){

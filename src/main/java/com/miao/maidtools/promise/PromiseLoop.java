@@ -96,7 +96,7 @@ public final class PromiseLoop {
             }
             String line = PromiseText.lapseLine(described(owner, maid, target));
             if (PromiseBridge.bubble(maid, line)) {
-                PromiseBridge.tell(owner, "[" + maid.getName().getString() + "] " + line + " 想续约的话回复 ---约定+。");
+                PromiseBridge.tell(owner, "[" + maid.getName().getString() + "] " + line + " 想续约的话对她说“好呀”或回复 ---约定+。");
                 PromiseMemo.mentioned(book, mention.getAsInt(), now);
                 LOG.info("promise mentioned maid={} thread={}", maid.getUUID(), mention.getAsInt());
             }

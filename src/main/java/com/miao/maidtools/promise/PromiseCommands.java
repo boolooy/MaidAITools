@@ -120,7 +120,31 @@ public final class PromiseCommands {
         List<Pending> found = pending(targets);
         if (found.isEmpty()) return renew(p, targets);
         if (found.size() > 1) return "有多条待确认的约定，请用 ---约定+ 女仆名 指定。";
-        Pending pending = found.getFirst();
+        return confirmPending(p, found.getFirst());
+    }
+
+    /**
+     * A spoken answer ("好呀" / "算了") addressed to one maid. Empty when she has nothing waiting for an
+     * answer, so ordinary chat is never answered with "没有待确认的约定".
+     */
+    public static Optional<String> answer(ServerPlayer p, EntityMaid m, boolean yes) {
+        try {
+            if (p == null || m == null) return Optional.empty();
+            List<EntityMaid> one = List.of(m);
+            List<Pending> found = pending(one);
+            if (found.size() == 1) return Optional.of(yes ? confirmPending(p, found.getFirst()) : declinePending(p, found.getFirst()));
+            if (found.isEmpty() && yes) {
+                CompoundTag book = PromiseBridge.book(m, false);
+                if (book != null && PromiseMemo.renewable(book, m.level().getGameTime()).isPresent()) return Optional.of(renew(p, one));
+            }
+            return Optional.empty();
+        } catch (RuntimeException ex) {
+            LOG.warn("promise spoken answer failed: {}", ex.toString());
+            return Optional.empty();
+        }
+    }
+
+    private static String confirmPending(ServerPlayer p, Pending pending) {
         long now = pending.maid().level().getGameTime();
         if (!PromiseBook.confirm(pending.book(), pending.promise().threadId(), now)) {
             LOG.info("promise confirm expired maid={} thread={}", pending.maid().getUUID(), pending.promise().threadId());
@@ -172,7 +196,10 @@ public final class PromiseCommands {
         List<Pending> found = pending(targets);
         if (found.isEmpty()) return "没有待确认的约定。";
         if (found.size() > 1) return "有多条待确认的约定，请用 ---约定- 女仆名 指定。";
-        Pending pending = found.getFirst();
+        return declinePending(p, found.getFirst());
+    }
+
+    private static String declinePending(ServerPlayer p, Pending pending) {
         long now = pending.maid().level().getGameTime();
         if (!PromiseBook.decline(pending.book(), pending.promise().threadId(), now)) return "没有待确认的约定。";
         LOG.info("promise declined maid={} thread={} category={}", pending.maid().getUUID(), pending.promise().threadId(), pending.promise().category().name());

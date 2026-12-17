@@ -20,7 +20,7 @@ abstract class GuideChatMixin {
                 || com.miao.maidtools.MiningManager.control(owner,maid,packet.message(),true)
                 || com.miao.maidtools.PointOrders.handle(owner,maid,packet.message())
                 || MaidSocial.guideReply(owner, maid, packet.message())) { ci.cancel(); return; }
-        // Promise intake only listens; the original AI chat below runs unchanged.
-        com.miao.maidtools.promise.PromiseIntake.observe(owner, maid, packet.message());
+        // Promise intake only listens (spoken answers, new promises); the original AI chat below runs unchanged.
+        com.miao.maidtools.promise.PromiseIntake.listen(owner, maid, packet.message());
     }
 }
