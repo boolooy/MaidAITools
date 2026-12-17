@@ -5,3 +5,6 @@ build/
 *.tmp
 # 本地评测输出
 llm-eval/out/
+
+# check-offline 运行时 log4j 写出的日志
+logs/
