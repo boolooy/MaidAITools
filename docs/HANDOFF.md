@@ -1,34 +1,25 @@
 # HANDOFF — 跨会话交接（每次覆盖写，只写最近一次）
 
 - 时间：2026-12-17
-- 会话：执行 Agent（T-M1-01 约定数据模型）
+- 会话：执行 Agent（T-M1-00 FactGuard 加固）
 
-## 本次完成（T-M1-01）
-1. 新增 `promise/PromiseCategory`（DO_TOGETHER/GO_PLACE/GIVE_ITEM/WAIT_RETURN）、`PromiseState`（PROPOSED/ACTIVE/KEPT/LAPSED/DECLINED/CANCELLED）、`PromiseParty`（OWNER/MAID）。
-2. 新增 `promise/PromiseCondition`：`parse` 校验 weather(rain|snow|clear)、time(dawn|dusk|night)、place（地点键 `^\d{1,19}$` 且非负 long）、item（`^[a-z0-9_.-]+:[a-z0-9_/.-]+$`）、return 仅 `-`；`fits` 按契约映射。
-3. 新增 `promise/Promise` record，字段与顺序同 ARCHITECTURE §4.3。
-4. 新增 `promise/PromiseBook`（272 行）：`active/history/threshold/propose/confirm/decline/addProgress/resolve/expire`。每次操作从 `book.promises` 读取（无效条目逐条跳过）、改动后整块写回 `{v:1, next, active, history}`，不触碰 book 其他键。
-   - `propose`：不 fits/只读/已满 6 条 → empty；已有 PROPOSED 转 CANCELLED 入历史（resolvedAt=now）；days 夹 1–7；`activeFrom = now+1200` 仅用于 DO_TOGETHER 且 conditionTrueNow；threadId = `max(next, 历史最大 id+1, 1)` 后自增。
-   - `confirm`：`now ≤ createdAt+1200` 才 ACTIVE，超时转 CANCELLED 入历史并返回 false。
-   - `decline`：仅 PROPOSED → DECLINED。`addProgress`：仅 ACTIVE 且 `now ≥ activeFrom`、ticks>0，进度封顶在阈值，返回是否达到阈值，不自动结算。`resolve`：ACTIVE→KEPT/LAPSED/CANCELLED，PROPOSED 仅→CANCELLED，其余 false。`expire`：`now > deadline` 的 ACTIVE→LAPSED，`now > createdAt+1200` 的 PROPOSED→CANCELLED，返回本次变更条目；历史超 24 从头部删最旧。
-   - `v > 1`：读取照常，所有写操作返回 false/empty 且 NBT 一字不改。时间回退（now 小于记录）不触发过期、不崩溃。长整型加法饱和防溢出。
-5. 新增 `src/test/java/com/miao/maidtools/PromiseCheck.java`：**190 断言**，覆盖行为 1–11、边界 1–3 及性能（1000 次混合操作平均 0.033–0.048 ms/次，断言 <0.05 ms）。
+## 本次完成（T-M1-00，修复 R-005、R-006）
+1. `llm/FactSheet.java`：新增包内静态 `asciiDigits(String)`，把全角 `０-９` 及其他 Unicode 十进制数字（`Character.isDigit` + `getNumericValue` 0–9，如阿拉伯-印度数字）归一为 ASCII，无法转换的字符跳过；`collectNumbers` 改为在归一后的文本上匹配 `\d+`（18 位上限不变）。
+2. `llm/FactGuard.java`：数字检查改为在 `FactSheet.asciiDigits(text)` 上匹配；名字覆盖改为：观察词不在白名单时，先把文本中所有“比观察词长且包含观察词”的白名单名替换为占位符 `\u0000`，若剩余文本仍含观察词则拒绝 `unlisted name`（占位符避免删除后拼接产生假匹配）。
+3. `FactGuardCheck`：70 → **88 断言**，新增 R-005（事件全角 24 自动允许、全角 24 通过、全角 25 拒绝、混写 2４=24、阿拉伯-印度 ٢٥ 拒绝、19 位全角被拒、中文数字仍不查）与 R-006（`新春酒狐和新春`、短名在前、重复长名、双长名、短名被显式允许）用例。原有 70 断言未改动全部保持通过。
+4. 公共签名未变（`asciiDigits` 为包内可见）。
 
 ## 验证
-- `build.ps1`：154 个源编译成功（139 基线 + M0 新增 9 + promise 6）。
-- `check-offline.ps1 -Only PromiseCheck`：`PromiseBook: 190 assertions passed; … 1000 ops avg 0.0327 ms`。
-- `check-offline.ps1` 全量：**26 组全部通过**（原 25 组 + PromiseCheck）。
-- `javap` 核对公共签名与 ARCHITECTURE §4.3/§4.4 一致；`promise` 包仅 import `java.*` 与 `net.minecraft.nbt.*`（grep 无其他 import）。
-- 纯逻辑，未部署；游戏未启动。
+- `build.ps1`：154 源通过；`check-offline.ps1 -Only FactGuardCheck`：`FactGuard: 88 assertions passed; … 500 perf checks 30ms`；全量 **26 组全部通过**。
+- 未部署（纯逻辑）；游戏未启动。
 
 ## 未完成 / 注意
-- T-M1-01 待高级模型审查；T-M1-02/T-M1-03 依赖其在 STATUS 中标记“等待 T-M1-01”。T-M1-00 可随时领取（纯逻辑，与 M1-01 无依赖）。
-- 测试中发现的既定语义：同一 book 同时只保留 1 条 PROPOSED（后一次 propose 会取消前一次）——符合 GDD“同一主人同时只允许 1 条待确认”。
-- `next` 的计算做了保守处理：即使存档里的 next 偏小，也不会复用已有 threadId。
+- T-M1-00 待高级模型审查；R-005、R-006 在 REVIEW 问题清单中状态为“待审查（T-M1-00）”。
+- 上一任务 T-M1-01 已由高级模型审查通过（`fe0c8be`），T-M1-02、T-M1-03 已解锁。
 
 ## 下一步（建议）
-1. 高级模型审查 T-M1-01（提交 `T-M1-01: promise model and PromiseBook`），通过后在 STATUS 解锁 T-M1-02、T-M1-03。
-2. 执行 Agent 可先做 T-M1-00（FactGuard 加固，无依赖）。
+- 高级模型审查 T-M1-00（提交 `T-M1-00: FactGuard full-width digits and name coverage`）并结案 R-005/R-006。
+- 执行 Agent 做 T-M1-02（兑现谓词与附属记忆）或 T-M1-03（文本、预筛与解析模板）。
 
 ## 世界状态
-未启动游戏，世界无变化（承接上次：玩家约 -635.9,70,-1668，第 71 天；`lifeAI=true`；部署 `EB3D50FB…` 未变）。
+未启动游戏，世界无变化（玩家约 -635.9,70,-1668，第 71 天；`lifeAI=true`；部署 `EB3D50FB…` 未变）。

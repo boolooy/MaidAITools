@@ -38,8 +38,26 @@ public final class FactSheet {
         return text.substring(0, end);
     }
 
+    /** Rewrites any Unicode decimal digits (full-width, Arabic-Indic, ...) to ASCII so \d sees them. */
+    static String asciiDigits(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp >= '0' && cp <= '9') {
+                out.append((char) cp);
+            } else if (Character.isDigit(cp)) {
+                int value = Character.getNumericValue(cp);
+                if (value >= 0 && value <= 9) out.append((char) ('0' + value));
+            } else {
+                out.appendCodePoint(cp);
+            }
+        }
+        return out.toString();
+    }
+
     private void collectNumbers(String text) {
-        Matcher matcher = DIGITS.matcher(text);
+        Matcher matcher = DIGITS.matcher(asciiDigits(text));
         while (matcher.find()) {
             String digits = matcher.group();
             if (digits.length() > 18) continue;

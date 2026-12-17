@@ -136,6 +136,42 @@ public class FactGuardCheck {
         // numbers in non-text fields are not scanned; watch words in ref fields are not scanned
         ok(FactGuard.check(facts, Map.of("记忆", "e1", "台词", "好"), List.of("台词"), List.of("记忆"), watch).ok(), "ref field not treated as text");
 
+        // T-M1-00 / R-005: full-width and other Unicode decimal digits are checked like ASCII digits
+        var fw = new FactSheet();
+        fw.event("主人送给新春２４块面包");
+        ok(fw.numbers().contains(24L) && !fw.numbers().contains(2424L), "full-width number in event auto-allowed as 24");
+        ok(FactGuard.check(fw, Map.of("台词", "新春收下了二十四块面包"), List.of("台词"), List.of(), Set.of()).ok(), "Chinese numerals are still not checked");
+        ok(FactGuard.check(fw, Map.of("台词", "新春收下了２４块面包"), List.of("台词"), List.of(), Set.of()).ok(), "full-width 24 allowed when 24 is allowed");
+        rejects(FactGuard.check(fw, Map.of("台词", "新春收下了２５块面包"), List.of("台词"), List.of(), Set.of()), "unlisted number 25", "full-width 25 rejected");
+        var mixed = new FactSheet();
+        mixed.event("2４块面包");
+        ok(mixed.numbers().equals(Set.of(24L)), "mixed half/full-width digits read as 24");
+        var arabicIndic = new FactSheet();
+        arabicIndic.event("٢٥块面包");
+        ok(arabicIndic.numbers().equals(Set.of(25L)), "Arabic-Indic digits normalised");
+        rejects(FactGuard.check(fw, Map.of("台词", "新春收下了٢٥块面包"), List.of("台词"), List.of(), Set.of()), "unlisted number 25", "Arabic-Indic 25 rejected");
+        var huge = new FactSheet();
+        huge.event("１２３４５６７８９０１２３４５６７８９");
+        ok(huge.numbers().isEmpty(), "19 full-width digits exceed the 18 digit limit");
+        rejects(FactGuard.check(fw, Map.of("台词", "新春收下了１２３４５６７８９０１２３４５６７８９块面包"), List.of("台词"), List.of(), Set.of()), "unlisted number 1234567890123456789", "19-digit run rejected even in full-width");
+        ok(FactGuard.check(fw, Map.of("台词", "新春收下了24块面包"), List.of("台词"), List.of(), Set.of()).ok(), "ASCII 24 still allowed");
+        ok(fw.numbers().contains(24L) && fw.numbers().size() == 1, "FactSheet exposes normalised numbers only");
+
+        // T-M1-00 / R-006: a longer allowed name only covers its own span, not a standalone short name elsewhere
+        var longOnly = new FactSheet();
+        longOnly.allowName("新春酒狐");
+        rejects(FactGuard.check(longOnly, Map.of("台词", "新春酒狐和新春"), List.of("台词"), List.of(), Set.of("新春", "新春酒狐")), "unlisted name 新春", "standalone short name beside allowed long name rejected");
+        rejects(FactGuard.check(longOnly, Map.of("台词", "新春说好，新春酒狐也来了"), List.of("台词"), List.of(), Set.of("新春", "新春酒狐")), "unlisted name 新春", "short name before allowed long name rejected");
+        ok(FactGuard.check(longOnly, Map.of("台词", "新春酒狐说好"), List.of("台词"), List.of(), Set.of("新春", "新春酒狐")).ok(), "long allowed name still passes");
+        ok(FactGuard.check(longOnly, Map.of("台词", "新春酒狐和新春酒狐"), List.of("台词"), List.of(), Set.of("新春", "新春酒狐")).ok(), "repeated long allowed name passes");
+        var twoLong = new FactSheet();
+        twoLong.allowName("新春酒狐").allowName("新春小狐");
+        ok(FactGuard.check(twoLong, Map.of("台词", "新春酒狐和新春小狐都在"), List.of("台词"), List.of(), Set.of("新春", "新春酒狐", "新春小狐")).ok(), "both longer allowed names cover their spans");
+        rejects(FactGuard.check(twoLong, Map.of("台词", "新春酒狐和新春小狐和新春"), List.of("台词"), List.of(), Set.of("新春", "新春酒狐", "新春小狐")), "unlisted name 新春", "short name after both long names still rejected");
+        var shortAllowed = new FactSheet();
+        shortAllowed.allowName("新春酒狐").allowName("新春");
+        ok(FactGuard.check(shortAllowed, Map.of("台词", "新春酒狐和新春"), List.of("台词"), List.of(), Set.of("新春", "新春酒狐")).ok(), "short name allowed explicitly passes");
+
         // performance smoke: 500 watch words, ~200 char text
         var perfFacts = new FactSheet();
         perfFacts.event("真实事件");

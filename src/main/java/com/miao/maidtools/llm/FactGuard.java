@@ -42,16 +42,17 @@ public final class FactGuard {
                 for (String watch : watchlist) {
                     if (watch.codePointCount(0, watch.length()) < 2) continue;
                     if (!text.contains(watch) || allowedNames.contains(watch)) continue;
-                    boolean covered = false;
+                    // A strictly longer allowed name only excuses the characters it actually covers:
+                    // "新春酒狐和新春" still contains a standalone "新春".
+                    String residual = text;
                     for (String allowed : allowedNames) {
-                        if (allowed.length() > watch.length() && allowed.contains(watch) && text.contains(allowed)) {
-                            covered = true;
-                            break;
+                        if (allowed.length() > watch.length() && allowed.contains(watch) && residual.contains(allowed)) {
+                            residual = residual.replace(allowed, "\u0000");
                         }
                     }
-                    if (!covered) return new Verdict(false, "unlisted name " + watch);
+                    if (residual.contains(watch)) return new Verdict(false, "unlisted name " + watch);
                 }
-                Matcher matcher = DIGITS.matcher(text);
+                Matcher matcher = DIGITS.matcher(FactSheet.asciiDigits(text));
                 while (matcher.find()) {
                     String digits = matcher.group();
                     long value;
