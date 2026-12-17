@@ -151,6 +151,15 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 
 （M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
+### T-M1-09 评测实跑、实机全流程与试玩包 — 通过（2026-12-18）
+
+- 审查依据：提交 `55b9162`。改动 11 个文件均在允许范围（`llm-eval/**`、新增 `docs/playtest/M1-script.md` 与 `M1-results.md`、REVIEW/STATUS/HANDOFF）；`git diff --name-only d2ee8c7 55b9162 -- src/` 为 0 个文件，未改 Java；四套 YAML 的 `prompt:` 行无改动（`git show … | Select-String '^[-+]\s+prompt:'` 计数 0），只改 provider 配置、断言与测试数据。REVIEW.md 的 347 行 diff 是换行符重写，`git diff -w` 实为 10 增 5 删。
+- 评测核对：provider 统一 `openai:chat:deepseek-v4-flash` @ `https://api.deepseek.com/v1`，`showThinking:false`、`max_tokens:8192`、`temperature:1` 与 TLM 实际请求（只取 `content`、不带 `max_tokens/temperature`）一致，理由记入 `llm-eval/README.md`；断言改为 `return` + `context.vars`，reflect/propose 各补一处漏列的允许数字（5、2），属测试数据修正。Key 经用户明确授权从 DEV02 `sites/llm.json` 读入子进程环境，`run_evals.py` 不打印不落盘，提交内无密钥（`sk-…` 匹配 0）；偏离任务“不得读游戏配置密钥”条款一事已由用户授权并在 REVIEW 记录。指标由 `llm-eval/metrics.py` 独立复现 Java 规则，首轮结果（parse 28/30、propose 10/12，其余达标）如实入表，未凑通过率。
+- 门槛判定：T-M1-09 自身不改模板，格式合规未达 97% 时按要求记入 STATUS 阻塞并升级（R-010），执行无误。用户已裁定按“放宽解析”处理，实现见 T-M1-10（`5af77d8`，待审查；重跑 parse 30/30、propose 12/12，FactGuard 0）。**M1 模型评测门槛视为达标，以 T-M1-10 审查通过为准**。
+- 实机核对：`M1-results.md` 的 S1–S10 与本次审查可复查的证据一致——`M1-S8-handbook.png`、`M1-S9-changes.png`、`M1-S3-reflect.png`、`M1-S7-offer.png` 均在 `%LOCALAPPDATA%\Temp\opencode\`；S5 信物分支未触发、S6 第二次通过、S10 网关 0 格式失败均如实记录；编造检查逐条对照，0 处虚构。脚本已修正两处认知偏差（多女仆同时待确认须 `---约定+ 女仆名`；`---AI统计` 网关行确实分列 `promise.*`，初版期望写错后已按实机改正）。
+- 试玩：`M1-results.md` 末尾说明不剧透机制，问卷 5 个“（待填写）”单元格留空，执行 Agent 未代填；提问文字不含内部术语。
+- 备注（非阻塞）：R-008 未能用命令复验，续留为试玩观察项；同日两只女仆相隔 12 秒先后主动提议（观察 4）留待试玩判断是否节流；试玩结论待用户与试玩者填写后判定。
+
 ### 模型评测
 
 | 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 召回/误判 | 模型 | 日期 |
@@ -181,6 +190,6 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | R-005 | M0 审查 | `FactGuard`/`FactSheet` 只识别 ASCII 数字，全角数字绕过检查 | 中 | 已解决（T-M1-00，`8f9481d`） |
 | R-006 | M0 审查 | `FactGuard` 长名覆盖短名时未按出现位置判断，独立短名被放过 | 中 | 已解决（T-M1-00，`8f9481d`） |
 | R-007 | M0 审查 | 评测配置模型与游戏站点不一致，且尚未实跑 | 中 | 已解决（T-M1-09：四套配置均为 `deepseek-v4-flash` 并已实跑） |
-| R-008 | M0 审查 | 安静陪伴“同游戏日不重复”未跨日实机复验 | 低 | T-M1-09 实机时顺带 |
+| R-008 | M0 审查 | 安静陪伴“同游戏日不重复”未跨日实机复验 | 低 | 已推迟：T-M1-09 实机无法推进 gameTime（命令只改昼夜），转为试玩观察项（连续约 20 分钟空闲同处看变化页） |
 | R-009 | T-M1-04 | 超时未确认的约定在历史中显示“取消”而非“过期未确认”（PromiseBook 未区分两种 CANCELLED） | 低 | 接受偏差（M1 原型）；按试玩需要另开小任务 |
 | R-010 | T-M1-09 | 真实模型评测格式合规未达 97%：`promise.parse` 28/30（NONE 时 days 写 `-`）、`promise.propose` 10/12（字面输出格式头 `pick`）；FactGuard 违规 0、召回/误判达标；游戏内均走兜底不产生错误约定 | 中 | 已解决（用户裁定放宽解析；T-M1-10：parse 的 NONE 行忽略 days/confidence、propose 去掉字面 `pick` 前缀；重跑 parse 30/30、propose 12/12） |

@@ -2,7 +2,7 @@
 
 > 只记录状态；规则见 AGENTS.md，计划见 ROADMAP.md。执行 Agent 只能把任务移到“待审查”，由高级模型移到“已完成”。
 
-- 更新：2026-12-18（T-M1-10 放宽约定输出解析（R-010）完成并部署，待审查；M1 门槛等待用户试玩）
+- 更新：2026-12-18（高级审查通过 T-M1-09；M1 评测门槛以 T-M1-10 审查通过为准；试玩门槛待用户）
 - 当前里程碑：**M1 约定原型**
 - 已部署版本：r60.1 + T-M0-05 + T-M1-04/05/06/07/08/10，SHA256 `9FDEC5BEF0067F3F9EF8F248CF9283B85BAC27D16E093C188F53F6BD67FAF7EC`
 - Git 基线：`9149b0d`（r60 源码）；M0 结束于 `d8c0840`
@@ -28,7 +28,7 @@
 | 任务 | 执行者提交说明 |
 |---|---|
 | T-M1-10 放宽约定输出解析（R-010） | 用户裁定“放宽解析”。`PromisePrompts.parseOutput/proposeOutput`：先严格 schema，失败才放宽——parse 的 NONE 行 days/confidence 写坏时按 `NONE\|-\|3\|c` 读取；propose 去掉字面 `pick\|` 前缀、`pick\|c1`+下一行组合、跳过回显的格式头；放宽结果仍经同一 schema 与 FactGuard。`PromiseIntake`/`PromiseProposer` 改用之；提示正文与模板 id 未改。`PromiseIntentCheck` 140 断言（新增 16 条，含 4 条真实失败原文与反例），构建 169 源、31 组离线通过。评测断言与 `metrics.py` 同步：首轮输出重算 parse 30/30、propose 12/12；重跑 parse 30/30、propose 12/12，FactGuard 0。部署 `9FDEC5BE…`（备份 `…20261218-024037.bak`）；实机 02:47–02:48：`你好呀`/`明天天气怎么样？` 不提议，`傍晚一起看日落吧` → `promise proposed thread=25`，跨日主动提议 `promise offered thread=26`，网关 parse 2/2、propose 格式失败 0 校验失败 0（另有 1 次超时）；无异常。 |
-| T-M1-09 评测实跑、实机全流程与试玩包 | 四套评测用 `deepseek-v4-flash` 实跑（经用户授权从游戏 `llm.json` 读 Key，仅存于子进程环境）：ping 10/10；parse 格式 28/30、模型召回 21/21、端到端召回 19/21、误判 0/9；reflect 格式 12/12、FactGuard 违规 0；propose 格式 10/12、FactGuard 违规 0；拒答全 0。provider 对齐游戏请求（`showThinking:false`、`max_tokens:8192`、`temperature:1`），断言修正 `return`/`context.vars` 与两处漏列允许数字，提示正文未改；`llm-eval/metrics.py` 独立复现 Java 规则统计。`docs/playtest/M1-script.md`（S1–S10）与 `M1-results.md`：2026-12-18 01:49–02:03 实机一次连续会话 S1–S10 全部通过（S5 信物分支未触发、S6 第二次尝试通过），模型输出编造 0 处；R-008 未能复验（命令无法推进 gameTime），转为试玩观察项；附试玩说明与问卷（待试玩者填写）。未改 Java。 |
+| T-M1-09 评测实跑、实机全流程与试玩包 | `REVIEW.md` M1 审查：通过（`55b9162`；四套评测实跑入表；S1–S10 实机通过、编造 0；试玩说明与问卷待填写；R-008 转试玩观察；R-010 已由 T-M1-10 实现待审查） |
 
 ## 已完成
 
