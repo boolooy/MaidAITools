@@ -47,5 +47,6 @@ promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml
 | 目录 | 游戏内模板/入口 | 解析规则 |
 |---|---|---|
 | `ping/` | `MaidToolsCommand.llmPing`（`/maidtools llm ping`） | `LlmSchema.of("ping", enumOf("status","ok"), text("word",8))`；单行 `ok|词`，词 1–8 码点，无控制字符/`§`/`|`/链接 |
+| `promise.parse/` | `PromisePrompts.parseV1`（`promise.parse.v1`） | `LlmSchema.of("promise.parse.v1", enumOf("category","DO_TOGETHER","GO_PLACE","GIVE_ITEM","WAIT_RETURN","NONE"), text("cond",12), number("days",1,7), number("confidence",0,1))`；再经 `PromiseIntent.interpret`：置信度 ≥0.7、days 1–7、cond 映射成功才提议；30 条（真约定 21、非约定 9），断言从 `vars.expect` 读取期望类别 |
 
 后续模板（约定解析、提议、回应等）在各自任务实现时新建目录；提示文本、断言与版本号必须同步更新。
