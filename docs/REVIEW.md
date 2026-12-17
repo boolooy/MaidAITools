@@ -132,7 +132,9 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | 模板 | 用例数 | 格式合规 | FactGuard 违规 | 拒答 | 召回/误判 | 模型 | 日期 |
 |---|---|---|---|---|---|---|---|
 | `promise.parse`（`llm-eval/promise.parse/promptfooconfig.yaml`） | 30（真约定 21、非约定 9） | 未评测：环境未配置 `DEEPSEEK_API_KEY`/`OPENAI_API_KEY`，且不读取游戏内密钥 | 不适用（parse 无 FactGuard，走 LlmSchema + `PromiseIntent.interpret`） | 未评测 | 未评测 | 示例配置 `openai:chat:deepseek-v4-flash` @ `api.deepseek.com/v1`（与游戏站点一致，R-007） | 2026-12-17 |
+| `promise.reflect`（`llm-eval/promise.reflect/promptfooconfig.yaml`） | 12（四类约定、有无旧事、诱导编造旧事） | 未评测：环境未配置 `DEEPSEEK_API_KEY`/`OPENAI_API_KEY`，且不读取游戏内密钥 | 实机 6 次真实模型输出全部通过校验（发送6 成功6 校验失败0）；评测集本身未实跑 | 未评测 | 未评测 | 示例配置 `openai:chat:deepseek-v4-flash` @ `api.deepseek.com/v1` | 2026-12-17 |
 
+- `promise.reflect` 配置已通过 `promptfoo validate config`；YAML 中提示与 `PromisePrompts.reflectV1`（固定样例 persona；非赠物与赠物两种 KEEPSAKE 说明）经脚本逐字比对一致；临时 `echo` provider 试跑 12 条断言 0 执行错误（输出不可解析故全部不通过）。
 - `promise.parse` 配置已通过 `promptfoo validate config`（`Configuration is valid.`）；YAML 中提示与 `PromisePrompts.parseV1`（固定两个地点 p1/p2）经脚本逐字比对一致（514 码点）；用临时 `echo` provider 跑过一次确认 JavaScript 断言能正常执行（输出不可解析，30 条按预期判定不通过，0 个执行错误）。真实模型数值待 T-M1-09 实跑。
 
 ## 问题清单

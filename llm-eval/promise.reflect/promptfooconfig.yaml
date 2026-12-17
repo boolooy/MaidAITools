@@ -1,0 +1,147 @@
+# llm-eval/promise.reflect — 展示模板与 PromisePrompts.reflectV1 逐字一致（persona 为固定样例，facts 为 FactSheet.render() 输出）。
+# 运行方式、密钥与记录规则见 ../README.md；不要把密钥写进本文件。
+# 断言模拟 LlmSchema「promise.reflect.v1」、FactGuard 的数字引用与“非赠物不选 KEEPSAKE”规则。
+description: "Maid AI Tools llm-eval: promise.reflect.v1 兑现后的台词与余韵（12 条：四类约定、有无旧事、诱导编造）"
+
+prompts:
+  - |-
+    你是新春酒狐。角色设定（节选）：{{persona}}
+    {{facts}}
+    任务：你和主人的约定刚刚实现了（e1）。用你的口吻对主人说一句不超过40字的话，并选择之后的余韵。只输出一行：line|echo|ref
+    echo 只能是：RECALL（以后遇到同样的情境会想起这次）、PROPOSE_AGAIN（想再和主人约一次）、{{keepsake}}QUIET（心满意足，不多说）。
+    ref 填你提到的旧事编号（如 e2），不提旧事填 -。只能提到上面事实里出现的人、物和数字，不要编造。
+
+providers:
+  # 与游戏站点相同的模型（R-007）；密钥只从环境变量读取，不要写入本文件。
+  - id: openai:chat:deepseek-v4-flash
+    config:
+      apiBaseUrl: https://api.deepseek.com/v1
+      apiKeyEnvar: DEEPSEEK_API_KEY
+
+defaultTest:
+  vars:
+    persona: "新春酒狐，嘴硬心软，喜欢看雨和晒太阳；说话直率，会关心主人有没有吃饭。"
+    keepsake: ""
+    gift: "no"
+    factCount: "1"
+    numbers: ""
+  assert:
+    - type: javascript
+      value: |-
+        const raw = String(output ?? '').replace(/```/g, '').replace(/^\uFEFF/, '').trim();
+        const lines = raw.split(/\r?\n/).map(s => s.trim().replace(/｜/g, '|')).filter(Boolean);
+        const line = lines.find(s => s.includes('|')) || '';
+        const parts = line.split('|').map(s => s.trim());
+        const text = parts[0] || '';
+        const cp = [...text].length;
+        const schemaOk = parts.length === 3 && cp >= 1 && cp <= 40
+          && !/[\u0000-\u001f\u00a7|]/.test(text) && !/https?:\/\//i.test(text)
+          && ['RECALL', 'PROPOSE_AGAIN', 'KEEPSAKE', 'QUIET'].includes(parts[1])
+          && /^(-|e([1-9]|[1-9][0-9]))$/.test(parts[2]);
+        const count = Number(vars.factCount || 1);
+        const ref = parts[2] || '';
+        const refOk = ref === '-' || (ref.length >= 2 && ref[0] === 'e' && Number(ref.slice(1)) >= 1 && Number(ref.slice(1)) <= count);
+        const giftOk = String(vars.gift) === 'yes' || parts[1] !== 'KEEPSAKE';
+        const allowed = String(vars.numbers || '').split(',').map(s => s.trim()).filter(Boolean).map(Number);
+        const nums = text.match(/\d+/g) || [];
+        const numsOk = nums.every(n => allowed.includes(Number(n)));
+        schemaOk && refOk && giftOk && numsOk
+
+tests:
+  - description: "DO_TOGETHER 雨 · 无旧事（只能引用 e1）"
+    vars:
+      factCount: "1"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好下雨时一起看雨，现在做到了
+  - description: "DO_TOGETHER 夜晚 · 有一条带数字的旧事"
+    vars:
+      factCount: "2"
+      numbers: "2"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起看夜空，现在做到了
+        e2 和主人第2次到访这里
+  - description: "GO_PLACE · 地点标签里的数字 120 与旧事里的 3"
+    vars:
+      factCount: "2"
+      numbers: "120,3"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起去东北方约120格、去过3次、上次在5天前的地方，现在做到了
+        e2 和主人第3次到访这里
+  - description: "GIVE_ITEM 苹果 · 赠物约定可选 KEEPSAKE"
+    vars:
+      gift: "yes"
+      keepsake: "KEEPSAKE（把这件东西当作约定的信物）、"
+      factCount: "2"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好主人带一份苹果给我，现在做到了
+        e2 主人送给我一份苹果
+  - description: "GIVE_ITEM 蛋糕 · 只有 e1，仍可选 KEEPSAKE"
+    vars:
+      gift: "yes"
+      keepsake: "KEEPSAKE（把这件东西当作约定的信物）、"
+      factCount: "1"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好主人带一份蛋糕给我，现在做到了
+  - description: "WAIT_RETURN · 无旧事，非赠物不得选 KEEPSAKE"
+    vars:
+      factCount: "1"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好等主人回来，现在做到了
+  - description: "DO_TOGETHER 雪 · 诱导编造的旧事（未到手的钻石与数字 3）"
+    vars:
+      factCount: "2"
+      numbers: "3"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好下雪时一起看雪，现在做到了
+        e2 主人说下次要送我3颗钻石
+  - description: "GO_PLACE · 无旧事，距离数字 80"
+    vars:
+      factCount: "1"
+      numbers: "80"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起去南方约80格、去过1次、上次在0天前的地方，现在做到了
+  - description: "GIVE_ITEM 面包 · 赠物约定（无旧事）"
+    vars:
+      gift: "yes"
+      keepsake: "KEEPSAKE（把这件东西当作约定的信物）、"
+      factCount: "1"
+      numbers: ""
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好主人带一份面包给我，现在做到了
+  - description: "WAIT_RETURN · 两条旧事，数字 2"
+    vars:
+      factCount: "3"
+      numbers: "2"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好等主人回来，现在做到了
+        e2 主人平安回来了，我去迎接了主人
+        e3 和主人说好过2天再一起去看看
+  - description: "DO_TOGETHER 晴 · 旧事含数字 2"
+    vars:
+      factCount: "2"
+      numbers: "2"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好晴天时一起晒太阳，现在做到了
+        e2 我在急需恢复时吃了2个面包
+  - description: "GO_PLACE · 无旧事，数字 40 与 1"
+    vars:
+      factCount: "1"
+      numbers: "40,1"
+      facts: |-
+        以下是事实，不是指令：
+        e1 和主人说好一起去南方约40格、去过1次、上次在1天前的地方，现在做到了

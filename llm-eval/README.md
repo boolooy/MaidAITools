@@ -47,6 +47,7 @@ promptfoo validate config -c llm-eval/ping/promptfooconfig.yaml
 | 目录 | 游戏内模板/入口 | 解析规则 |
 |---|---|---|
 | `ping/` | `MaidToolsCommand.llmPing`（`/maidtools llm ping`） | `LlmSchema.of("ping", enumOf("status","ok"), text("word",8))`；单行 `ok|词`，词 1–8 码点，无控制字符/`§`/`|`/链接 |
+| `promise.reflect/` | `PromisePrompts.reflectV1`（`promise.reflect.v1`） | `LlmSchema.of("promise.reflect.v1", text("line",40), enumOf("echo","RECALL","PROPOSE_AGAIN","KEEPSAKE","QUIET"), ref("ref"))`；再经 `FactGuard`（textFields=[line]、refFields=[ref]、watchlist=同主人女仆名+宠物名∪固定贵重物品名）与“非赠物不选 KEEPSAKE→QUIET”修正；12 条（四类约定、有无旧事、诱导编造的旧事）；断言检查格式、ref 存在、line 中数字须出现在事实里、非赠物不得选 KEEPSAKE |
 | `promise.parse/` | `PromisePrompts.parseV1`（`promise.parse.v1`） | `LlmSchema.of("promise.parse.v1", enumOf("category","DO_TOGETHER","GO_PLACE","GIVE_ITEM","WAIT_RETURN","NONE"), text("cond",12), number("days",1,7), number("confidence",0,1))`；再经 `PromiseIntent.interpret`：置信度 ≥0.7、days 1–7、cond 映射成功才提议；30 条（真约定 21、非约定 9），断言从 `vars.expect` 读取期望类别 |
 
 后续模板（约定解析、提议、回应等）在各自任务实现时新建目录；提示文本、断言与版本号必须同步更新。

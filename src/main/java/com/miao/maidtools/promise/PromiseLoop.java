@@ -49,6 +49,11 @@ public final class PromiseLoop {
                 }
             }
         }
+        try {
+            PromiseReflect.tick(server);
+        } catch (RuntimeException ex) {
+            LOG.debug("promise reflect tick skipped: {}", ex.toString());
+        }
     }
 
     private static void checkMaid(MinecraftServer server, EntityMaid maid) {
@@ -142,7 +147,7 @@ public final class PromiseLoop {
             String reason = p.by() == PromiseParty.OWNER ? "主人说到做到" : "主人答应了我的提议";
             PromiseBridge.change(maid, "约定", described, "兑现", reason, "good");
             LOG.info("promise kept maid={} thread={} category={} bonded={}", maid.getUUID(), p.threadId(), p.category().name(), bonded);
-            PromiseBridge.bubble(maid, PromiseText.keptLine(p.category()));
+            PromiseReflect.start(ownerOrNull, maid, p, described);
         } catch (RuntimeException ex) {
             LOG.warn("promise kept hook failed: {}", ex.toString());
         }
