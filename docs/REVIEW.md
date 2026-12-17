@@ -107,6 +107,16 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 - 备注（非阻塞）：`likely` 对超长原话先截断再判断，关键词若在 96 码点之后不会被看到（符合“清理后长度”定义）；`GIVE_ITEM` 依赖物品名映射，映射失败即不提议（符合任务要求，代价是别名可能漏提议，可在实机观察）。
 - 测试：`PromiseIntentCheck` 91 断言（≥35）；全量 29 组通过。结论：接受，移入已完成；T-M1-04 依赖 T-M1-02、T-M1-03 均已审查通过。
 
+### T-M1-04 聊天识别、确认流程与 `---约定` — 通过（2026-12-17）
+
+- 审查依据：提交 `86d0f07`；改动文件均在任务允许列表（新增主包 `PromiseBridge`、`promise/PromiseSense`、`PromiseIntake`、`PromiseCommands`；修改 `RemoteMaidChat` +2 行、`GuideChatMixin` 未命中时旁听、`MaidAiToolsMod` 停服 reset、`MaidHelp` 1 行、`MaidCompletions` 约定补全）。`git diff 7ee7ac2..HEAD` 证实 `LifeDirector`、`MaidCompanions`、`HouseholdBudget` 与冻结系统未被改动。
+- 依赖边界：`promise` 包新类只 import `PromiseBridge`、`MaidConfig`、`MaidRegistry` 与 `llm.*`/MC 类（grep 证实）；主包包内方法全部经 `PromiseBridge`。
+- 行为核对：`observe` 顺序为 非本人/关闭/预筛 → 地点前 6（visits 降序，标签相对主人无坐标）→ P0 `promise.parse`（`LLM_TIMEOUT_SECONDS×20`）→ 回调经 `MaidRegistry.liveEntity` 重查与校验 → 满 6 条直接提示 → 取消其他已加载女仆 PROPOSED → `propose` → INFO 日志 → 气泡（失败不影响）→ 聊天待确认行；`GuideChatMixin` 仅在原判断未命中时旁听、不 cancel；`PromiseCommands` 五个子命令均只操作自己的已加载女仆，日志齐全；`---约定` 未带名且多女仆时要求指定，与手账一致。`bubble` 经 `LifeJournal.silent` 与 `LifeEvents.bubble`。
+- 实机证据核对（`T-M1-04-session.log.txt` + 三张游戏内截图）：a 提议 `thread=1 DO_TOGETHER weather:rain days=3` + 待确认行 + 原 AI 回复照常（`<新春酒狐> 好呀好呀…`）；b `约定成立：下雨时一起看雨（3天内）。`、列表 `#1 下雨时一起看雨（剩3天）`；c `thread=2 GIVE_ITEM minecraft:apple days=1` → 婉拒 → 历史 `#2 … 婉拒`；d `今天好累` 无 `promise proposed` 且普通回复照常；e 73 秒后确认 → `promise confirm expired` 与“已经过了确认时间”；f `已取消约定 #1。`、随后“现在没有约定。”。全程无 `com.miao` 异常；游戏已退出。
+- 偏差裁定（R-009）：超时未确认条目在历史中显示“取消”而非“过期未确认”——`PromiseBook` 将两种情形都存为 CANCELLED 且本任务不允许改它。**接受为已知外观偏差**（低严重度，不影响状态机与后续兑现逻辑）；若试玩需要区分，另开小任务让 `PromiseBook`/`PromiseMemo` 记录超时来源并补 Check。
+- 未实机覆盖（如实记录，可接受）：气泡成功渲染的逐帧证据、6 条上限提示、`lifeAI=false` 不发送（网关层 M0 已验）、TLM 女仆 AI 聊天框路径（`GuideChatMixin`，仅编译与代码核对）。
+- 结论：接受，移入已完成；T-M1-05 依赖解除。
+
 （M1 开工前的契约修订：`ARCHITECTURE.md` §2、§3、§4.3（地点键、`threshold`、`resolve` 允许 PROPOSED→CANCELLED）、新增 §4.4–§4.7；`GDD.md` §3.2 WAIT_RETURN 两阶段、§3.4 KEEPSAKE 改为“约定信物”日志事件。T-M1-01 尚未开工，修订不影响任何已提交代码。）
 
 ### 模型评测
@@ -128,4 +138,5 @@ T-M0-01 执行 Agent 实机证据（2026-12-17，DEV02 / MAIDTEST，游戏全程
 | R-005 | M0 审查 | `FactGuard`/`FactSheet` 只识别 ASCII 数字，全角数字绕过检查 | 中 | 已解决（T-M1-00，`8f9481d`） |
 | R-006 | M0 审查 | `FactGuard` 长名覆盖短名时未按出现位置判断，独立短名被放过 | 中 | 已解决（T-M1-00，`8f9481d`） |
 | R-007 | M0 审查 | 评测配置模型与游戏站点不一致，且尚未实跑 | 中 | promise.parse 配置已对齐模型；全部评测实跑待 T-M1-09 |
-| R-008 | M0 审查 | 安静陪伴“同游戏日不重复”未跨日实机复验 | 低 | T-M1-08 实机时顺带 |
+| R-008 | M0 审查 | 安静陪伴“同游戏日不重复”未跨日实机复验 | 低 | T-M1-09 实机时顺带 |
+| R-009 | T-M1-04 | 超时未确认的约定在历史中显示“取消”而非“过期未确认”（PromiseBook 未区分两种 CANCELLED） | 低 | 接受偏差（M1 原型）；按试玩需要另开小任务 |
