@@ -1,0 +1,145 @@
+package com.miao.maidtools.promise;
+
+import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.miao.maidtools.MaidConfig;
+import com.miao.maidtools.MaidRegistry;
+import com.miao.maidtools.PromiseBridge;
+import com.miao.maidtools.llm.LlmCall;
+import com.miao.maidtools.llm.LlmGateway;
+import com.miao.maidtools.llm.LlmPriority;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+/**
+ * Listens to owner chat beside the normal maid chat (never cancels it): a keyword hit asks the model
+ * for structured fields (promise.parse.v1), maps the answer through PromiseIntent and opens a
+ * pending proposal that the owner confirms with ---约定+ or declines with ---约定-.
+ */
+public final class PromiseIntake {
+    private static final Logger LOG = LogManager.getLogger("maid_ai_tools");
+    private static final int MAX_PLACES = 6;
+
+    private PromiseIntake() {}
+
+    public static void reset() {
+        // No memory state survives between servers; in-flight requests are dropped by LlmGateway.reset().
+    }
+
+    private record SiteRef(String key, String label, int visits, long time) {}
+
+    /** Observe an owner chat line addressed to her maid. Never throws and never alters the original chat. */
+    public static void observe(ServerPlayer owner, EntityMaid maid, String raw) {
+        try {
+            if (owner == null || maid == null || raw == null) return;
+            if (!maid.isOwnedBy(owner)) return;
+            if (!MaidConfig.LIFE_AI.get()) return;
+            if (!PromiseIntent.likely(raw)) return;
+            var refs = siteRefs(owner, maid);
+            Map<String, String> places = new LinkedHashMap<>();
+            Map<String, String> labels = new LinkedHashMap<>();
+            List<String> lines = new ArrayList<>();
+            for (int i = 0; i < refs.size() && i < MAX_PLACES; i++) {
+                SiteRef ref = refs.get(i);
+                String place = "p" + (i + 1);
+                places.put(place, ref.key);
+                labels.put(ref.key, ref.label);
+                lines.add(place + " " + ref.label);
+            }
+            String prompt = PromisePrompts.parseV1(raw, lines);
+            int timeout = Math.max(20, MaidConfig.LLM_TIMEOUT_SECONDS.get() * 20);
+            var call = new LlmCall(maid.getUUID(), owner.getUUID(), "promise.parse", LlmPriority.P0_INTERACTIVE, prompt, timeout);
+            MinecraftServer server = owner.server;
+            boolean sent = LlmGateway.submit(call, PromisePrompts.PARSE_V1::parse,
+                    parsed -> handle(server, owner.getUUID(), maid.getUUID(), parsed, places, labels),
+                    () -> LOG.debug("promise parse fallback maid={}", maid.getUUID()));
+            if (!sent) LOG.debug("promise parse not sent maid={}", maid.getUUID());
+        } catch (RuntimeException ex) {
+            LOG.warn("promise intake failed: {}", ex.toString());
+        }
+    }
+
+    private static List<SiteRef> siteRefs(ServerPlayer owner, EntityMaid maid) {
+        String dim = maid.level().dimension().location().toString();
+        BlockPos from = owner.blockPosition();
+        long dayTime = maid.level().getDayTime();
+        List<SiteRef> refs = new ArrayList<>();
+        for (CompoundTag site : PromiseBridge.sites(maid)) {
+            if (!dim.equals(site.getString("dim"))) continue;
+            BlockPos pos = BlockPos.of(site.getLong("pos"));
+            long time = site.getLong("time");
+            long daysAgo = Math.max(0, (dayTime - time) / 24000L);
+            String label = PromiseText.placeLabel(pos.getX() - from.getX(), pos.getZ() - from.getZ(), site.getInt("visits"), daysAgo);
+            refs.add(new SiteRef(String.valueOf(time), label, site.getInt("visits"), time));
+        }
+        refs.sort(Comparator.comparingInt(SiteRef::visits).reversed().thenComparing(Comparator.comparingLong(SiteRef::time).reversed()));
+        return refs;
+    }
+
+    private static void handle(MinecraftServer server, UUID ownerId, UUID maidId, Map<String, String> parsed,
+                               Map<String, String> places, Map<String, String> labels) {
+        try {
+            if (server == null) return;
+            ServerPlayer p = server.getPlayerList().getPlayer(ownerId);
+            if (p == null) return;
+            EntityMaid m = MaidRegistry.liveEntity(server, maidId);
+            if (m == null || !m.isAlive() || m.isRemoved() || !m.isOwnedBy(p) || m.level() != p.level()) return;
+            Optional<PromiseIntent.Draft> maybe = PromiseIntent.interpret(parsed, places, PromiseBridge::itemIdByName);
+            if (maybe.isEmpty()) {
+                LOG.debug("promise parse ignored maid={} parsed={}", maidId, parsed);
+                return;
+            }
+            PromiseIntent.Draft draft = maybe.get();
+            long now = m.level().getGameTime();
+            CompoundTag book = PromiseBridge.book(m, true);
+            if (book == null) return;
+            String name = m.getName().getString();
+            if (PromiseBook.active(book).size() >= PromiseBook.MAX_ACTIVE) {
+                PromiseBridge.tell(p, "[" + name + "] 我们已经有好多约定了，先完成几个吧。");
+                return;
+            }
+            // One pending proposal per owner: retire the other loaded maids' pending ones first.
+            for (EntityMaid other : PromiseBridge.ownedLoaded(p)) {
+                if (other == m) continue;
+                CompoundTag otherBook = PromiseBridge.book(other, false);
+                if (otherBook == null) continue;
+                for (Promise open : PromiseBook.active(otherBook)) {
+                    if (open.state() == PromiseState.PROPOSED) PromiseBook.resolve(otherBook, open.threadId(), PromiseState.CANCELLED, now);
+                }
+            }
+            boolean trueNow = PromisePredicates.holds(draft.condition(), PromiseSense.snapshot(m, p));
+            Optional<Promise> proposed = PromiseBook.propose(book, PromiseParty.OWNER, draft.category(), draft.condition(), draft.days(), now, trueNow);
+            if (proposed.isEmpty()) {
+                PromiseBridge.tell(p, "[" + name + "] 我们已经有好多约定了，先完成几个吧。");
+                return;
+            }
+            Promise promise = proposed.get();
+            String label = switch (promise.category()) {
+                case GO_PLACE -> labels.getOrDefault(promise.condition().value(), "");
+                case GIVE_ITEM -> {
+                    String item = PromiseBridge.itemName(promise.condition().value());
+                    yield item.isEmpty() ? promise.condition().value() : item;
+                }
+                default -> "";
+            };
+            String described = PromiseText.describe(promise.category(), promise.condition(), label);
+            LOG.info("promise proposed maid={} thread={} category={} cond={}:{} days={}", maidId, promise.threadId(),
+                    promise.category().name(), promise.condition().type(), promise.condition().value(), draft.days());
+            PromiseBridge.bubble(m, "那我们说好了：" + described + "？");
+            PromiseBridge.tell(p, "[" + name + "] 那我们说好了：" + PromiseText.withDays(described, draft.days())
+                    + "？回复 ---约定+ 确认，---约定- 取消。");
+        } catch (RuntimeException ex) {
+            LOG.warn("promise intake callback failed: {}", ex.toString());
+        }
+    }
+}

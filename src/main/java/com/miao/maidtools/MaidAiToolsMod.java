@@ -86,6 +86,7 @@ public class MaidAiToolsMod {
         // One failing manager must not leave the others' jobs or state behind for the next world.
         onStop("mining", () -> MiningManager.shutdown(server, reason));
         onStop("llm", LlmGateway::reset);
+        onStop("promise", com.miao.maidtools.promise.PromiseIntake::reset);
         onStop("travel",MountedTravel::reset);
         onStop("combat", () -> CombatManager.cancelAll(reason));
         onStop("collect", () -> CollectManager.cancelAll(server, reason));

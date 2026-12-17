@@ -64,6 +64,7 @@ public final class RemoteMaidChat {
         if (SmeltManager.handleFuelPermissionReply(player, body)) return;
         if (!MaidConfig.REMOTE_CHAT_ENABLED.get()) { tell(player,"远程聊天已关闭。"); return; }
         if(body.equalsIgnoreCase("AI统计")){tell(player,HouseholdBudget.of(player).report()+"\n"+com.miao.maidtools.llm.LlmGateway.report(player.getUUID()));return;}
+        if(body.matches("约定(?:[+\\-].*|\\s.*)?")){tell(player,com.miao.maidtools.promise.PromiseCommands.handle(player,body));return;}
         if(body.equals("出行") || body.startsWith("出行 ")){
             String[] parts=body.split("\\s+",3);
             var m=parts.length==3?VoiceOrders.unique(ownedMaids(player),parts[2]):null;
@@ -381,6 +382,7 @@ public final class RemoteMaidChat {
     private static void forward(ServerPlayer player, EntityMaid maid, String message) {
         try {
             if (LifeJournal.preference(player,maid,message) || MiningManager.control(player,maid,message,true) || PointOrders.handle(player,maid,message) || MaidSocial.guideReply(player,maid,message)) return;
+            com.miao.maidtools.promise.PromiseIntake.observe(player, maid, message);
             MaidAIChatManager manager = maid.getAiChatManager();
             if (manager == null) {
                 tell(player, maid.getName().getString() + " 当前不能对话：她的 AI 聊天没有初始化。");

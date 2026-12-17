@@ -15,10 +15,12 @@ abstract class GuideChatMixin {
     // TLM has already checked ownership and life at this call site, on the server thread.
     @Inject(method="onHandle", at=@At(value="INVOKE", target="Lcom/github/tartaricacid/touhoulittlemaid/ai/manager/entity/MaidAIChatManager;chat(Ljava/lang/String;Lcom/github/tartaricacid/touhoulittlemaid/ai/manager/entity/ChatClientInfo;Lnet/minecraft/server/level/ServerPlayer;)V"), cancellable=true, require=1)
     private static void maidTools$guide(SendUserChatPackage packet, IPayloadContext ctx, CallbackInfo ci) {
-        if (ctx.player() instanceof ServerPlayer owner && owner.level().getEntity(packet.maidId()) instanceof EntityMaid maid
-                && (com.miao.maidtools.LifeJournal.preference(owner,maid,packet.message())
-                    || com.miao.maidtools.MiningManager.control(owner,maid,packet.message(),true)
-                    || com.miao.maidtools.PointOrders.handle(owner,maid,packet.message())
-                    || MaidSocial.guideReply(owner, maid, packet.message()))) ci.cancel();
+        if (!(ctx.player() instanceof ServerPlayer owner) || !(owner.level().getEntity(packet.maidId()) instanceof EntityMaid maid)) return;
+        if (com.miao.maidtools.LifeJournal.preference(owner,maid,packet.message())
+                || com.miao.maidtools.MiningManager.control(owner,maid,packet.message(),true)
+                || com.miao.maidtools.PointOrders.handle(owner,maid,packet.message())
+                || MaidSocial.guideReply(owner, maid, packet.message())) { ci.cancel(); return; }
+        // Promise intake only listens; the original AI chat below runs unchanged.
+        com.miao.maidtools.promise.PromiseIntake.observe(owner, maid, packet.message());
     }
 }
