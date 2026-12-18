@@ -1,6 +1,6 @@
 # M1 第二轮试玩（约定原型修订版）
 
-- 版本：`maid_ai_tools-1.8.0.jar` SHA256 `1CB93E89AC7B7A29FD3E523042C072D511FEC8B324ABDE769365D9B719959CE5`（含 T-M1-11..14a），DEV02 实例。
+- 版本：`maid_ai_tools-1.8.0.jar` SHA256 `825166C509379BE6493C5ECFA256E36ADCFFC91EE1ED845C08968D746153E2DA`（含 T-M1-11..14a），DEV02 实例。
 - 第一轮结论与修改：见 `M1-results.md` 与 `docs/GDD.md` §3.7。
 - 审查方已在实机走通：口头答应/婉拒、聊天中谈论约定、“现在一起看雨/日出/日落/夜空”的邀请与仪式、回礼与余温、3 次里程碑（日志与截图见 `docs/REVIEW.md` T-M1-11..14a 各节）。
 

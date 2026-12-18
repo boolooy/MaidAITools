@@ -2,8 +2,8 @@ modLoader = "javafml"
 loaderVersion = "[4,)"
 license = "MIT"
 logoFile = "logo.png"
-displayURL = "https://github.com/b00l00y/MaidAITools"
-issueTrackerURL = "https://github.com/b00l00y/MaidAITools/issues"
+displayURL = "https://github.com/boolooy/MaidAITools"
+issueTrackerURL = "https://github.com/boolooy/MaidAITools/issues"
 
 [[mods]]
 modId = "maid_ai_tools"

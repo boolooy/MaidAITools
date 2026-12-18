@@ -4,8 +4,8 @@ Touhou Little Maid（车万女仆）的非官方附属模组：为女仆扩展 A
 
 - **作者**：b00l00y
 - **许可证**：[MIT](./LICENSE)（法律义务：副本须保留版权声明与许可文本，JAR 内已包含 `LICENSE` 与 `NOTICE`）
-- **源码仓库**：https://github.com/b00l00y/MaidAITools
-- **反馈渠道**：GitHub Issues（https://github.com/b00l00y/MaidAITools/issues）或作者发布页
+- **源码仓库**：https://github.com/boolooy/MaidAITools
+- **反馈渠道**：GitHub Issues（https://github.com/boolooy/MaidAITools/issues）或作者发布页
 - **官方发布渠道**：仅以 b00l00y 在 GitHub Releases 与作者发布页公布的版本为准；其他地方出现的改包请核对 JAR SHA256
 - **适用环境**：Minecraft 1.21.1 / NeoForge 21.1.x / Touhou Little Maid 1.5.3
 - **依赖与安装**：[docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)

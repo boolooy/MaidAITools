@@ -8,7 +8,7 @@ public final class About {
     public static final String NAME = "Maid AI Tools";
     public static final String AUTHOR = "b00l00y";
     public static final String LICENSE = "MIT";
-    public static final String REPO = "https://github.com/b00l00y/MaidAITools";
+    public static final String REPO = "https://github.com/boolooy/MaidAITools";
     public static final String FOOTER = NAME + " · " + AUTHOR;
     public static final String HELP_LINE = NAME + " · 作者 " + AUTHOR + " · " + LICENSE + " 开源许可";
 

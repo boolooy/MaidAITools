@@ -1,13 +1,13 @@
 # Maid AI Tools v1.8.0-m1-beta（M1 约定原型测试版）
 
-> 作者：**b00l00y** ｜ 许可证：**MIT**（见 `LICENSE` 与 `NOTICE`）｜ 源码与反馈：https://github.com/b00l00y/MaidAITools
+> 作者：**b00l00y** ｜ 许可证：**MIT**（见 `LICENSE` 与 `NOTICE`）｜ 源码与反馈：https://github.com/boolooy/MaidAITools
 
 ## 下载文件
 
 | 文件 | 大小 | SHA256 |
 |---|---|---|
-| `maid_ai_tools-1.8.0.jar` | 1,104,284 字节 | `1CB93E89AC7B7A29FD3E523042C072D511FEC8B324ABDE769365D9B719959CE5` |
-| `M1约定-测试包-20261218.zip`（JAR + 两份说明 + LICENSE/NOTICE） | — | `8B42312D16846DEF98AEEED1DF614767381587BB7EA790F985F160722ABB928E` |
+| `maid_ai_tools-1.8.0.jar` | 1,104,296 字节 | `825166C509379BE6493C5ECFA256E36ADCFFC91EE1ED845C08968D746153E2DA` |
+| `M1约定-测试包-20261218.zip`（JAR + 两份说明 + LICENSE/NOTICE） | — | `F7C769D9C4453673E499AFF10D624576FDF8DBE10CAA90033E708D6D37EA9064` |
 
 下载后请核对 SHA256；只从本页或作者发布页获取。
 
