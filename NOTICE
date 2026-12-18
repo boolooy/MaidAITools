@@ -1,0 +1,22 @@
+Maid AI Tools
+Copyright (c) 2026 b00l00y
+Author: b00l00y
+License: MIT (see LICENSE)
+
+== 关于署名 ==
+本项目的原作者是 b00l00y。MIT 许可证要求在复制、分发或发布修改版时保留
+LICENSE 中的版权声明和许可声明。作者额外恳请（不构成 MIT 之外的附加许可条件）：
+转载、整合包分发或发布分支版本时，保留作者署名“b00l00y”和原项目名称
+“Maid AI Tools”，不要冒充原作者，并在发布页或游戏内注明来源，让玩家知道原作者是谁。
+
+== 非官方声明 ==
+Maid AI Tools 是非官方附属模组，与 Touhou Little Maid（车万女仆）的作者及维护者、
+Touhou Project（ZUN / Team Shanghai Alice）、Mojang Studios / Microsoft、NeoForge
+均无隶属、合作、赞助或背书关系。
+
+== 第三方与上游致谢 ==
+- 运行前置：Touhou Little Maid（车万女仆，作者 TartaricAcid 及贡献者；其模组元数据
+  标注许可证为 MIT / CC BY-NC-SA 4.0）。本模组未打包其代码或资源，仅在运行环境中
+  依赖并与其联动；相关权利归其原作者所有。
+- Minecraft 为 Mojang Studios / Microsoft 的商标与作品；NeoForge 归其各自作者所有。
+  本模组不包含 Minecraft 或 NeoForge 的文件。

@@ -172,6 +172,7 @@ final class MaidHelp {
             source.sendSuccess(() -> Component.literal("女仆助手｜-- 日常对话，--- 执行指令。例：--今天好吗、---带路。Tab 补全指令。")
                     .withStyle(ChatFormatting.GOLD), false);
             source.sendSuccess(() -> Component.literal("语音组队派单：/--help 语音委托；其他分类按 Tab 选择；全部内容：/--help 全部。"),false);
+            source.sendSuccess(() -> Component.literal("Maid AI Tools · 作者 b00l00y · MIT 开源许可").withStyle(ChatFormatting.GRAY), false);
             return 1;
         });
         root.then(Commands.literal("全部").executes(ctx->{for(var section:SECTIONS)show(ctx.getSource(),section);return 1;}));

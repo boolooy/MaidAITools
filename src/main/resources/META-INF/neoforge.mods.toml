@@ -12,6 +12,7 @@ description = '''Touhou Little Maid 附属模组：给 AI 女仆扩展一套完�
 以及寻路修正、搭桥垫脚、矿脉评估、水下作业限制、农场自动收割、对话历史修复等增强。
 适用于 NeoForge 1.21.1 + Touhou Little Maid。'''
 authors = "b00l00y"
+credits = "Touhou Little Maid by TartaricAcid and contributors (upstream dependency)"
 
 [[mixins]]
 config = "maid_ai_tools.client.mixins.json"

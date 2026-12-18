@@ -83,6 +83,12 @@ if ($code -ne 0) { throw "javac failed with exit code $code" }
 New-Item -ItemType Directory -Force -Path $jarRoot | Out-Null
 Copy-Item -Recurse -Force (Join-Path $outDir '*') $jarRoot
 Copy-Item -Recurse -Force (Join-Path $resDir '*') $jarRoot
+# Ship the project-level license and attribution notices inside the jar.
+foreach ($extra in @('LICENSE', 'NOTICE')) {
+    $extraPath = Join-Path $proj $extra
+    if (-not (Test-Path -LiteralPath $extraPath)) { throw "missing $extra in project root" }
+    Copy-Item -LiteralPath $extraPath -Destination (Join-Path $jarRoot $extra) -Force
+}
 & (Join-Path $jdk 'jar.exe') --create --file $jarOut -C $jarRoot .
 if ($LASTEXITCODE -ne 0) { throw "jar packaging failed" }
 
