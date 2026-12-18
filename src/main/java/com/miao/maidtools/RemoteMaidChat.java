@@ -63,6 +63,7 @@ public final class RemoteMaidChat {
         }
         if (SmeltManager.handleFuelPermissionReply(player, body)) return;
         if (!MaidConfig.REMOTE_CHAT_ENABLED.get()) { tell(player,"远程聊天已关闭。"); return; }
+        if(body.equals("关于")){About.tell(player);return;}
         if(body.equalsIgnoreCase("AI统计")){tell(player,HouseholdBudget.of(player).report()+"\n"+com.miao.maidtools.llm.LlmGateway.report(player.getUUID()));return;}
         if(body.matches("约定(?:[+\\-].*|\\s.*)?")){tell(player,com.miao.maidtools.promise.PromiseCommands.handle(player,body));return;}
         if(body.equals("出行") || body.startsWith("出行 ")){

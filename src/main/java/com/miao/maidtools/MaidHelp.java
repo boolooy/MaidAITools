@@ -156,6 +156,7 @@ final class MaidHelp {
                     "满好感加成：采集掉落补偿、挖掘与烧炼提速、饱食消耗减半、搭建省方块、装备工具省耐久、进食收益增加。",
                     "语音：使用服务端TTS时，每次发言只合成一次，发给同维度主人及女仆16格内的玩家；同一女仆的AI语音优先于自动语音。"),
             new Section("管理",
+                    "---关于（或 /maidtools about）：查看作者、许可证与源码地址。",
                     "下列命令需要权限等级2；帮助本身对所有人开放。",
                     "/maidtools status：查看所有已加载女仆的长任务。",
                     "/maidtools llm ping 女仆名：所有玩家可用；经统一 LLM 网关向该女仆的模型发送一次连通测试，结果显示在聊天栏，统计见 ---AI统计。",
@@ -172,7 +173,7 @@ final class MaidHelp {
             source.sendSuccess(() -> Component.literal("女仆助手｜-- 日常对话，--- 执行指令。例：--今天好吗、---带路。Tab 补全指令。")
                     .withStyle(ChatFormatting.GOLD), false);
             source.sendSuccess(() -> Component.literal("语音组队派单：/--help 语音委托；其他分类按 Tab 选择；全部内容：/--help 全部。"),false);
-            source.sendSuccess(() -> Component.literal("Maid AI Tools · 作者 b00l00y · MIT 开源许可").withStyle(ChatFormatting.GRAY), false);
+            source.sendSuccess(() -> Component.literal(About.HELP_LINE).withStyle(ChatFormatting.GRAY), false);
             return 1;
         });
         root.then(Commands.literal("全部").executes(ctx->{for(var section:SECTIONS)show(ctx.getSource(),section);return 1;}));

@@ -89,7 +89,12 @@ foreach ($extra in @('LICENSE', 'NOTICE')) {
     if (-not (Test-Path -LiteralPath $extraPath)) { throw "missing $extra in project root" }
     Copy-Item -LiteralPath $extraPath -Destination (Join-Path $jarRoot $extra) -Force
 }
-& (Join-Path $jdk 'jar.exe') --create --file $jarOut -C $jarRoot .
+# Manifest carries the author as vendor so every jar viewer shows who built it.
+$manifestDir = Join-Path $jarRoot 'META-INF'
+New-Item -ItemType Directory -Force -Path $manifestDir | Out-Null
+$manifestText = "Manifest-Version: 1.0`r`nImplementation-Title: Maid AI Tools`r`nImplementation-Version: $Version`r`nImplementation-Vendor: b00l00y`r`nCreated-By: Maid AI Tools build.ps1`r`n`r`n"
+[System.IO.File]::WriteAllText((Join-Path $manifestDir 'MANIFEST.MF'), $manifestText, (New-Object System.Text.UTF8Encoding($false)))
+& (Join-Path $jdk 'jar.exe') --create --file $jarOut --manifest (Join-Path $manifestDir 'MANIFEST.MF') -C $jarRoot .
 if ($LASTEXITCODE -ne 0) { throw "jar packaging failed" }
 
 Get-Item $jarOut | Select-Object FullName, @{n = 'KB'; e = { [math]::Round($_.Length / 1KB, 1) } } | Format-Table -AutoSize

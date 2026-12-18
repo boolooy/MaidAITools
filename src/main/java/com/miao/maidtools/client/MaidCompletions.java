@@ -10,7 +10,7 @@ import java.util.stream.Stream;
 /** Grammar for the maid chat channel. Replacement ranges are offsets in the original edit box. */
 public final class MaidCompletions {
     private MaidCompletions() {}
-    private static final List<String> COMMON = List.of("带路","过来","位置","耕地","协作备货","动作","表情","同伴","互动","回忆","习惯","手账","AI统计","赠礼","出行","约定","约定+","约定-","@");
+    private static final List<String> COMMON = List.of("带路","过来","位置","耕地","协作备货","动作","表情","同伴","互动","回忆","习惯","手账","关于","AI统计","赠礼","出行","约定","约定+","约定-","@");
     private static final List<String> SYMBOL = List.of("!带路","!停止带路","!召唤","!别跑太远","!可以跑前面","!继续协作","!取消协作","!继续备货","!取消备货","!取消挖掘","?位置","?协作","?个人协作","?备货","#召唤+","#召唤-","#燃料+","#燃料-","#补粮+","#补粮-","#补工具+","#补工具-","#耕地+","#耕地-","#耕地取消");
     private static final List<String> GLOBAL = List.of("@","help","list","where","在哪","位置","协作备货","协作挖掘","取消挖掘","!协作备货|","!协作挖掘|","确认","确定","是","好的","好","可以","继续","confirm","yes","y","ok","取消","算了","不用了","先别来","cancel","no","n");
     private static final List<String> LOCAL = List.of("带路","停止带路","带我去看看","带我看看","给我带路","别跑太远","可以跑前面","过来","到我这","来我这","来我身边","回到我身边","传送到我","tp到我","t到我","召唤","come here","come to me","tp to me","teleport to me","再挖点","再挖一点","再挖一些","再挖一次","继续挖","继续挖矿","接着挖","取消挖掘","耕地","锄地","翻地","开垦农田","备货进度","全队进度","你的进度","继续协作","取消协作","下矿备货","继续备货","取消备货","火把减半","绑定成品箱","这是成品箱","解除成品箱","烧炼记录","上次烧了多少","上次烧的放哪了","昨天烧了多少","昨天烧了多少放哪了");

@@ -40,6 +40,11 @@ public final class MaidToolsCommand {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         MaidHelp.register(dispatcher);
         dispatcher.register(Commands.literal("maidtools")
+                .then(Commands.literal("about").executes(context -> {
+                    About.tell(context.getSource().getPlayer());
+                    if (context.getSource().getPlayer() == null) context.getSource().sendSuccess(() -> Component.literal(About.text()), false);
+                    return 1;
+                }))
                 .then(Commands.literal("handbook")
                         .executes(context -> handbook(context.getSource(), null))
                         .then(Commands.argument("name", StringArgumentType.greedyString())

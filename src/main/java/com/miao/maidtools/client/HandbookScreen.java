@@ -1,5 +1,6 @@
 package com.miao.maidtools.client;
 
+import com.miao.maidtools.About;
 import com.miao.maidtools.HandbookRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -236,6 +237,11 @@ public final class HandbookScreen extends Screen {
         int closeX = closeHot().x;
         if (hintX + font.width(hint) < closeX - 6) {
             graphics.drawString(font, hint, hintX, by + 5, MUTED, false);
+        }
+        // Author line under the panel, shown only when the screen has room for it.
+        int creditY = panelY + panelH + 5;
+        if (creditY + 9 <= height) {
+            graphics.drawCenteredString(font, About.FOOTER, width / 2, creditY, 0xFFD8C8AE);
         }
     }
 
